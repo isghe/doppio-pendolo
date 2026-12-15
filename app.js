@@ -5,7 +5,9 @@ import { View } from './canvas.js'
 const $ = selector => document.querySelector(selector)
 const canvas = $('canvas')
 const view = new View(canvas)
-const sim = new Simulation()
+// Dopo una sospensione si recupera al massimo un quarto di secondo di moto.
+const sim = new Simulation({ maxElapsedMs: 250 })
+const decimal = new Intl.NumberFormat('it-IT', { useGrouping: false, maximumSignificantDigits: 17 })
 const angles = [...document.querySelectorAll('.angle')]
 const angleValues = angles.map(button => button.querySelector('span'))
 const hint = $('.hint')
@@ -34,7 +36,8 @@ function draw() {
   time.textContent = sim.time.toFixed(2).replace('.', ',') + ' s'
   if (sim.compare) {
     const d = preview ? sim.params.l2 * 2 * Math.abs(Math.sin(sim.delta * DEG / 2)) : sim.distance
-    distance.textContent = d < 0.01 ? number(d * 1000) + ' mm' : number(d, 3) + ' m'
+    if (d > 0 && d < 0.000005) distance.textContent = '<0,01 mm'
+    else distance.textContent = d < 0.01 ? number(d * 1000) + ' mm' : number(d, 3) + ' m'
   }
   angleValues.forEach((span, i) => {
     const a = (preview ?? sim.current[0])[i]
@@ -93,7 +96,7 @@ function refresh() {
   })
   $('#compare').hidden = sim.live
   $('.legend').hidden = !sim.compare
-  $('#legendB').textContent = 'B · θ₂ ' + (sim.delta >= 0 ? '+' : '') + number(sim.delta, 6) + '°'
+  $('#legendB').textContent = 'B · θ₂ ' + (sim.delta >= 0 ? '+' : '') + decimal.format(sim.delta) + '°'
   $('#compare').setAttribute('aria-pressed', sim.compare)
   $('#compare span').textContent = sim.compare ? 'Termina confronto' : 'Confronta'
   $('#difference').hidden = !sim.compare
@@ -171,7 +174,7 @@ function changeFriction(event) {
 function showParams() {
   for (const field of fields) {
     const value = field.id === 'delta' ? sim.delta : sim.params[field.id]
-    field.value = String(value).replace('.', ',')
+    field.value = decimal.format(value)
     error(field, '')
   }
   for (const slider of sliders) {
@@ -375,7 +378,7 @@ $('form').onsubmit = event => {
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw) || !Number.isFinite(value) || value < min || value > max) {
       error(field, 'Da ' + number(min) + ' a ' + number(max))
       invalid ??= field
-    } else if (field.id === 'delta') delta = value
+    } else if (field.id === 'delta') delta = value || 0
     else params[field.id] = value
   }
   if (invalid) return invalid.focus()
@@ -387,7 +390,7 @@ $('form').onsubmit = event => {
 $('#defaults').onclick = () => defaults(false)
 $('#compare').onclick = () => {
   sim.compare = !sim.compare
-  $('#delta').value = number(sim.delta, 6)
+  $('#delta').value = decimal.format(sim.delta)
   error($('#delta'), '')
   reset()
 }

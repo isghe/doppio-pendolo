@@ -5,6 +5,7 @@
   --border: #dae2ed; --soft: #f0f4fa; --tint: #eaf1ff; --accent: #2058dc;
   --blue: #2867eb; --orange: #f47b2c; --rust: #b64c0a; --warm: #fff1e5;
   --grid: #dce4ef; --rod: #354663; --guide: #a0afc6; --error: #b82930;
+  --marker: #fff; --locked-pivot: #354663; --mass-shadow: #18274440;
   --shadow: 0 3px 8px #18345806, 0 1px 2px #18345805;
   font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
@@ -96,6 +97,7 @@ span.timer { border-left: 1px solid var(--border); padding-left: 12px; margin-le
 #play[hidden] + #reset span { display: block }
 .legend { top: 67px; bottom: auto; gap: 16px; flex-wrap: wrap; justify-content: center }
 .legend span::before { content: ""; width: 18px; border-top: 3px solid var(--rod) }
+#legendB { overflow-wrap: anywhere }
 .legend #legendB::before { border-color: var(--accent); border-top-style: dashed }
 #distance {
   flex: none; width: 5em; text-align: right; white-space: nowrap;

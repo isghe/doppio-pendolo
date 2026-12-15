@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { after, before, describe, test } from 'node:test'
+import { chromium, firefox } from 'playwright'
+
+// Il sito è servito da una sottocartella su una porta libera, solo in locale.
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml' }
+const server = createServer(async (req, res) => {
+  const file = req.url === '/demo/' ? 'index.html' : req.url.match(/^\/demo\/([a-z]+\.[a-z]+)$/)?.[1]
+  const type = file && types[file.split('.')[1]]
+  const data = type && await readFile(new URL('../' + file, import.meta.url)).catch(() => null)
+  if (!data) return res.writeHead(404).end()
+  res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(data)
+})
+
+before(async () => {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+})
+after(() => server.close())
+
+// Individua la massa arancione ferma dai pixel, senza dipendere dalla scala del disegno.
+async function secondMass(page) {
+  return page.locator('canvas').evaluate(canvas => {
+    const ctx = canvas.getContext('2d')
+    const { width, height } = canvas
+    const pixels = ctx.getImageData(0, 0, width, height).data
+    const rgb = parseInt(getComputedStyle(canvas).getPropertyValue('--orange').trim().slice(1), 16)
+    let x = 0, y = 0, count = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] !== 255) continue
+      if ((pixels[i] << 16 | pixels[i + 1] << 8 | pixels[i + 2]) !== rgb) continue
+      x += (i / 4) % width
+      y += Math.floor(i / 4 / width)
+      count++
+    }
+    if (!count) throw new Error('Massa arancione assente')
+    const box = canvas.getBoundingClientRect()
+    return [box.left + x / count * box.width / width, box.top + y / count * box.height / height]
+  })
+}
+
+async function waitForMotion(page) {
+  const time = await page.textContent('#time')
+  await page.waitForFunction(t => document.querySelector('#time').textContent !== t, time)
+}
+
+for (const engine of [chromium, firefox]) {
+  const channel = engine === chromium ? process.env.PLAYWRIGHT_CHROMIUM_CHANNEL : undefined
+  describe(channel || engine.name(), () => {
+    let browser
+    before(async () => { browser = await engine.launch({ channel }) })
+    after(async () => { await browser?.close() })
+
+    async function openPage(t, width = 1366) {
+      const page = await browser.newPage({ viewport: { width, height: 768 }, hasTouch: true })
+      const errors = []
+      page.on('pageerror', err => errors.push(err.message))
+      page.on('response', r => { if (!r.ok()) errors.push(r.url()) })
+      t.after(async () => {
+        await page.close()
+        assert.deepEqual(errors, [])
+      })
+      page.setDefaultTimeout(5000)
+      await page.goto('http://127.0.0.1:' + server.address().port + '/demo/')
+      await page.waitForFunction(() => document.querySelector('#angle1').textContent === '120°')
+      return page
+    }
+
+    test('scarti piccoli, ritorno da Live e riapplicazione dei parametri', async t => {
+      const page = await openPage(t, 320)
+      await page.click('#compare')
+      for (const delta of ['0,0000001', '-0,000000123456789']) {
+        await page.fill('#delta', delta)
+        await page.click('#apply')
+        await page.click('#compare')
+        await page.click('#compare')
+        assert.equal(await page.inputValue('#delta'), delta)
+        await page.click('#apply')
+        assert.equal(await page.textContent('#distance'), '<0,01 mm')
+        await page.click('#live')
+        await page.fill('#m1', '1,4')
+        await page.click('#apply')
+        await page.locator('#pivotFriction').press('End')
+        await page.click('#prepare')
+        assert.equal(await page.inputValue('#m1'), '1')
+        assert.equal(await page.inputValue('#pivotFriction'), '0')
+        assert.equal(await page.inputValue('#delta'), delta)
+        await page.click('#apply')
+        assert.equal(await page.getAttribute('#delta', 'aria-invalid'), 'false')
+        assert.ok((await page.textContent('#legendB')).includes(delta + '°'))
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      }
+      await page.fill('#delta', '0')
+      await page.click('#apply')
+      assert.equal(await page.textContent('#distance'), '0 mm')
+    })
+
+    test('pausa al clic e al tocco, ripresa e salto temporale', async t => {
+      const page = await openPage(t)
+      // Pilota due fotogrammi senza attendere la durata reale della sospensione.
+      const elapsed = await page.evaluate(() => {
+        const original = window.requestAnimationFrame
+        let tick
+        try {
+          window.requestAnimationFrame = callback => { tick = callback; return 0 }
+          document.querySelector('#play').click()
+          tick(0)
+          tick(600000)
+          return document.querySelector('#time').textContent
+        } finally {
+          window.requestAnimationFrame = original
+        }
+      })
+      assert.equal(elapsed, '0,25 s')
+      const canvas = page.locator('canvas')
+      await canvas.click()
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      assert.equal(await page.textContent('#play span'), 'Riprendi')
+      await page.click('#play')
+      await waitForMotion(page)
+      await canvas.tap()
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      const stopped = await page.textContent('#time')
+      await canvas.tap()
+      assert.equal(await page.textContent('#time'), stopped)
+      await page.click('#reset')
+      assert.equal(await page.textContent('#status'), 'Pronto')
+    })
+
+    test('Preparazione distingue trascinamento, annullamento e due tocchi', async t => {
+      const page = await openPage(t)
+      const [x, y] = await secondMass(page)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 75, y - 45, { steps: 4 })
+      assert.notEqual(await page.textContent('#angle2'), '-10°')
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      assert.equal(await page.textContent('#angle2'), '-10°')
+      await page.touchscreen.tap(x, y)
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'true')
+      await page.touchscreen.tap(x + 75, y - 45)
+      const angle = await page.textContent('#angle2')
+      assert.notEqual(angle, '-10°')
+      assert.equal(await page.textContent('#angle1'), '120°')
+      await page.click('#play')
+      await waitForMotion(page)
+      await page.click('#reset')
+      assert.equal(await page.textContent('#angle2'), angle)
+    })
+
+    test('Live distingue il tocco dalla presa e sgancia le frecce alla perdita del focus', async t => {
+      const page = await openPage(t)
+      await page.click('#live')
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas')
+        return canvas.height === Math.round(canvas.clientHeight * devicePixelRatio)
+      })
+      const [x, y] = await secondMass(page)
+      await page.touchscreen.tap(x, y)
+      assert.equal(await page.textContent('#status'), 'In attesa')
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 70, y - 40, { steps: 4 })
+      await waitForMotion(page)
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'true')
+      await page.mouse.up()
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'false')
+      await waitForMotion(page)
+      await page.locator('canvas').click()
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      await page.focus('.m1 .angle')
+      await page.keyboard.down('ArrowLeft')
+      await page.keyboard.down('ArrowUp')
+      await page.keyboard.up('ArrowUp')
+      assert.equal(await page.getAttribute('.m1 .angle', 'aria-pressed'), 'true')
+      await page.focus('#m1')
+      await page.keyboard.up('ArrowLeft')
+      assert.equal(await page.getAttribute('.m1 .angle', 'aria-pressed'), 'false')
+      await waitForMotion(page)
+    })
+
+    test('attrito immediato, doppio blocco, sblocco e ripristino', async t => {
+      const page = await openPage(t)
+      await page.click('#play')
+      await waitForMotion(page)
+      await page.fill('#m1', '1,5')
+      await page.locator('#pivotFriction').press('End')
+      await waitForMotion(page)
+      const fixed = await page.textContent('#angle1')
+      await waitForMotion(page)
+      assert.equal(await page.textContent('#angle1'), fixed)
+      await page.locator('#jointFriction').press('End')
+      assert.equal(await page.textContent('#status'), 'Perni bloccati')
+      assert.ok(await page.isDisabled('#play'))
+      await page.click('#theme')
+      assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
+      await page.locator('#jointFriction').press('Home')
+      assert.equal(await page.textContent('#status'), 'In moto')
+      await waitForMotion(page)
+      await page.click('#reset')
+      assert.equal(await page.inputValue('#pivotFriction'), '100')
+      await page.click('#live')
+      assert.equal(await page.inputValue('#m1'), '1')
+      assert.ok(await page.isDisabled('.m1 .angle'))
+      assert.ok(await page.isEnabled('.m2 .angle'))
+    })
+  })
+}

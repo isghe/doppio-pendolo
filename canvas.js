@@ -1,4 +1,5 @@
 import { positions } from './physics.js'
+import { MAX_POINTS } from './simulation.js'
 
 const turn = Math.PI * 2
 
@@ -17,8 +18,9 @@ export class View {
     this.canvas.height = Math.round(this.height * ratio)
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     const style = getComputedStyle(this.canvas)
-    this.color = Object.fromEntries(['blue', 'orange', 'guide', 'rod', 'surface', 'ink', 'accent']
-      .map(name => [name, style.getPropertyValue('--' + name).trim()]))
+    const palette = ['blue', 'orange', 'guide', 'rod', 'surface', 'ink', 'accent',
+      'marker', 'locked-pivot', 'mass-shadow']
+    this.color = Object.fromEntries(palette.map(name => [name, style.getPropertyValue('--' + name).trim()]))
   }
 
   pointer(event) {
@@ -88,7 +90,7 @@ export class View {
       ctx.translate(p.x, p.y)
       const size = radius / 10
       ctx.scale(size, size)
-      ctx.strokeStyle = ctx.fillStyle = '#fff'
+      ctx.strokeStyle = ctx.fillStyle = color.marker
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.arc(0, -2, 3.2, Math.PI, turn)
@@ -100,7 +102,7 @@ export class View {
     if (showTrail && !preview) {
       sim.trails.forEach((trail, index) => {
         for (let i = 0; i + 1 < trail.length; i += 10) {
-          ctx.globalAlpha = 0.08 + 0.82 * (300 - trail.length + i) / 300
+          ctx.globalAlpha = 0.08 + 0.82 * (MAX_POINTS - trail.length + i) / MAX_POINTS
           line(trail.slice(i, i + 11).map(p => this.screen(p)), index ? color.blue : color.orange, 2.4)
         }
       })
@@ -131,7 +133,7 @@ export class View {
     }
     if (sim.params.pivotFriction === 100) {
       const radius = Math.max(10, r * 0.76)
-      circle(pivot, radius, '#354663', color.surface, 2)
+      circle(pivot, radius, color['locked-pivot'], color.surface, 2)
       lock(pivot, radius)
     } else {
       circle(pivot, r * 0.77, color.surface, color.guide, 1.4)
@@ -153,14 +155,14 @@ export class View {
       const hue = index ? color.orange : color.blue
       if (selected === index || sim.grip?.index === index) circle(p, r + 6, null, hue, 2)
       ctx.save()
-      ctx.shadowColor = '#18274440'
+      ctx.shadowColor = color['mass-shadow']
       ctx.shadowBlur = 7
       ctx.shadowOffsetY = 3
       circle(p, r + 2, color.surface)
       ctx.restore()
       circle(p, r, hue)
       if (index === 0 && sim.params.jointFriction === 100) lock(p, r)
-      else circle(p, r * 0.26, '#fff')
+      else circle(p, r * 0.26, color.marker)
     }
 
     if ((!sim.running && !sim.time) || selected >= 0) {

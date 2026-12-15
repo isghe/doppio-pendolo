@@ -31,6 +31,7 @@ Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la mas
 - Il rilascio dopo uno spostamento definisce una nuova posizione iniziale con velocità nulle. **Ripristina** recupera questa posizione anche dopo una simulazione. **Predefiniti** ripristina la configurazione originale.
 - Premere **Confronta** e poi **Avvia**. Con i valori predefiniti A parte da 120° e −10°, B da 120° e −9,99°. La distanza tra le masse terminali passa da circa 0,17 mm a 0,61 m dopo 8 s e a 1,90 m dopo 9 s. La distanza può anche diminuire.
 - Impostare lo scarto a zero e premere **Applica parametri** per sovrapporre esattamente i due moti. Nella guida si può provare anche il caso con entrambi gli angoli a 10°. A parità di scarto di 0,01°, dopo 9 s la separazione resta inferiore a 1 mm.
+- Il campo e la legenda conservano anche scarti come 0,0000001° quando si riapre il confronto o si torna da Live. Una distanza positiva che arrotondata apparirebbe nulla viene indicata con `<0,01 mm`.
 
 ## Attrito perni
 
@@ -69,6 +70,8 @@ Con il primo perno bloccato resta un pendolo semplice di lunghezza L₂. Con la 
 
 `simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
 
+Se il browser o il computer si sospende, al ritorno il simulatore recupera al massimo 250 ms per aggiornamento e scarta il ritardo restante. La soglia si applica ai fotogrammi e agli eventi dell'interfaccia, prima del fattore di velocità. Le chiamate dirette a `advance` integrano sempre l'intero intervallo richiesto.
+
 Si possono scegliere masse da 0,5 a 2 kg, lunghezze da 0,75 a 1,5 m e gravità da 1 a 12 m/s². La verifica numerica dell'energia riguarda i primi 10 s con gli angoli dell'esperimento di riferimento. Nel regime caotico anche piccoli errori di integrazione possono amplificarsi nel tempo.
 
 ## Test e distribuzione
@@ -82,5 +85,21 @@ node --test
 I test verificano geometria, simmetria, energia, indipendenza dalla frequenza di disegno, campionamento delle scie e confronto fra traiettorie. In Live verificano anche la risposta di entrambe le masse, la continuità al rilascio, i gesti brevi, i limiti di forza e il ritorno in Preparazione.
 
 Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici.
+
+### Prove dell'interfaccia
+
+Per eseguire le prove su Chromium e Firefox, installare le dipendenze di sviluppo e i browser di Playwright al primo utilizzo.
+
+```sh
+npm ci
+npx playwright install chromium firefox
+npm run test:ui
+```
+
+Le esecuzioni successive richiedono solo `npm run test:ui`. Per usare Edge già installato al posto di Chromium, impostare la variabile di ambiente `PLAYWRIGHT_CHROMIUM_CHANNEL` a `msedge`.
+
+La suite avvia un server locale su una porta libera e lo chiude al termine. Verifica gli scarti piccoli, il cambio di modalità, la pausa con clic e tocco, la ripresa dopo una sospensione, i gesti con mouse e tastiera e i blocchi dei perni.
+
+### Distribuzione
 
 Per pubblicare il sito su un server statico copiare insieme `index.html`, `mark.svg`, `style.css`, `app.js`, `canvas.js`, `physics.js` e `simulation.js`. I percorsi sono relativi e funzionano anche in una sottocartella.

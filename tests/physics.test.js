@@ -124,6 +124,22 @@ test('scarto nullo e piccole oscillazioni', () => {
   assert.ok(small.distance < 0.001)
 })
 
+test('il limite per aggiornamento scarta il ritardo senza accumularlo nei passi successivi', () => {
+  const sim = new Simulation({ maxElapsedMs: 250 })
+  sim.running = true
+  sim.advanceTo(0)
+  sim.advanceTo(600000)
+  near(sim.time, 0.25)
+  sim.advanceTo(599999)
+  sim.advanceTo(600050)
+  near(sim.time, 0.30)
+  sim.speed = 0.5
+  sim.advanceTo(1200000)
+  near(sim.time, 0.425)
+  sim.advance(2)
+  near(sim.time, 1.425)
+})
+
 test('campionamento a 60 Hz, pausa, ripresa, cinque minuti di moto e ripristino', () => {
   const sim = experiment(0.01, [1, -1])
   sim.advance(1)

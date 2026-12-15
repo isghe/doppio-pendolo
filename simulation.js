@@ -1,10 +1,11 @@
 import { DEG, STEP, START, DEFAULTS, lockJoint, positions, step } from './physics.js'
 
 const SAMPLE_STEPS = 4
-const MAX_POINTS = 300
+export const MAX_POINTS = 300
 
 export class Simulation {
-  constructor() {
+  constructor({ maxElapsedMs = Infinity } = {}) {
+    this.maxElapsedMs = maxElapsedMs
     this.live = false
     this.params = DEFAULTS
     this.speed = 1
@@ -104,7 +105,8 @@ export class Simulation {
     if (!this.running) return
     if (this.lastUpdate !== null) {
       if (timestamp <= this.lastUpdate) return
-      this.advance((timestamp - this.lastUpdate) / 1000)
+      const elapsedMs = Math.min(timestamp - this.lastUpdate, this.maxElapsedMs)
+      this.advance(elapsedMs / 1000)
     }
     this.lastUpdate = timestamp
   }
