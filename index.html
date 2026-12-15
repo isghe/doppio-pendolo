@@ -85,6 +85,19 @@
             <label>Scarto iniziale di θ₂<span class="input"><input id="delta" inputmode="decimal" value="0,01" data-min="-180" data-max="180" aria-describedby="delta-error"><span>°</span></span><small id="delta-error"></small></label>
           </div>
         </section>
+        <section class="friction" aria-labelledby="friction-title">
+          <h3 id="friction-title">Attrito perni</h3>
+          <div class="row">
+            <label for="pivotFriction">Perno superiore</label>
+            <output for="pivotFriction" id="pivotFriction-value">0%</output>
+          </div>
+          <input type="range" min="0" max="100" step="1" value="0" id="pivotFriction">
+          <div class="row">
+            <label for="jointFriction">Cerniera centrale</label>
+            <output for="jointFriction" id="jointFriction-value">0%</output>
+          </div>
+          <input type="range" min="0" max="100" step="1" value="0" id="jointFriction">
+        </section>
         <button type="submit" id="apply">Applica parametri</button>
       </form>
       <button id="compare" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" class="compare"><path d="M4 5c7 0 6 14 14 14m-3-3 3 3-3 3M4 19c7 0 6-14 14-14m-3-3 3 3-3 3"/></svg><span>Confronta</span></button>
@@ -101,6 +114,9 @@
     <p>Da tastiera, porta il focus su θ₁ o θ₂ e usa le frecce per ruotare di 1° oppure Maiusc e freccia per 10°. Gli angoli partono dalla verticale verso il basso. Esc annulla una selezione.</p>
     <h3>Avvia e ripeti</h3>
     <p>Dopo uno spostamento, premi Avvia per partire da fermo. Ripristina recupera la posizione scelta. Per cambiare masse, lunghezze o gravità usa Applica parametri.</p>
+    <h3>Attrito perni</h3>
+    <p>Regola i due cursori e premi Applica parametri. A 0% il giunto ruota liberamente. Da 1% a 99% la rotazione rallenta per attrito. Al 100% il lucchetto indica un giunto bloccato.</p>
+    <p>Blocca il perno superiore per tenere ferma la massa blu. Blocca la cerniera centrale per far ruotare le aste insieme, mantenendo l'angolo tra loro. In Preparazione puoi sempre scegliere la posa iniziale.</p>
     <h3>Confronta due traiettorie in Preparazione</h3>
     <p>Confronta aggiunge un secondo pendolo. Con i valori predefiniti la differenza iniziale di appena 0,01° porta le due masse finali a circa 1,9 m di distanza dopo 9 secondi. Prova poi con entrambe le aste a 10° e osserva quanto restano vicine.</p>
     <button class="primary" id="example">Prova con 10° e 10°</button>

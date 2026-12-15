@@ -27,8 +27,17 @@ export class Simulation {
     this.reset()
   }
 
+  get locked() {
+    return this.params.pivotFriction === 100 && this.params.jointFriction === 100
+  }
+
+  canGrab(index) {
+    if (!this.live || this.locked) return false
+    return index === 1 || (index === 0 && this.params.pivotFriction !== 100)
+  }
+
   grab(index, target) {
-    if (!this.live) return
+    if (!this.canGrab(index)) return
     this.grip = { index, target, start: this.steps }
     this.running = true
   }
@@ -52,6 +61,7 @@ export class Simulation {
     this.lastUpdate = null
     this.initial = this.live ? [0, 0] : angles.slice(0, 2)
     this.current = this.states(this.initial)
+    this.startAngles = this.current.map(state => state.slice(0, 2))
     this.trails = this.current.map(() => [])
     this.steps = 0
     this.remainder = 0
@@ -88,7 +98,7 @@ export class Simulation {
   }
 
   advance(seconds) {
-    if (!this.running) return
+    if (!this.running || this.locked) return
     this.remainder += seconds * this.speed / STEP
     const count = Math.floor(this.remainder + 1e-9)
     this.remainder -= count
@@ -100,9 +110,10 @@ export class Simulation {
         target.y += velocity.y * STEP
       }
       // Due sottopassi per limitare la deriva energetica anche con masse molto diverse.
-      this.current = this.current.map(state => {
-        const mid = step(state, this.params, STEP / 2, this.grip)
-        return step(mid, this.params, STEP / 2, this.grip)
+      this.current = this.current.map((state, index) => {
+        const initial = this.startAngles[index]
+        const mid = step(state, this.params, STEP / 2, this.grip, initial)
+        return step(mid, this.params, STEP / 2, this.grip, initial)
       })
       if (this.steps % SAMPLE_STEPS === 0) {
         this.current.forEach((state, index) => {

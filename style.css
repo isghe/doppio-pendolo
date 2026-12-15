@@ -133,6 +133,19 @@ label { display: block; color: var(--muted); font-size: 13px; font-weight: 500 }
 .input:has([aria-invalid=true]) { border-color: var(--error) }
 input { font-size: 15px; width: 100%; height: 100%; color: var(--ink); padding: 0 0 0 12px }
 .input input:focus { outline: none }
+.friction h3 { margin-bottom: 8px }
+.friction output {
+  width: 112px; text-align: right; white-space: nowrap; font-size: 13px;
+  font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600;
+}
+.friction input {
+  display: block; height: 24px; margin: 0; padding: 0; accent-color: var(--blue);
+  cursor: pointer; touch-action: pan-y;
+}
+.friction input + .row { margin-top: 6px }
+button:disabled { cursor: not-allowed; opacity: .6; transform: none }
+#play:disabled { background: var(--muted); color: var(--surface) }
+.angle:disabled:hover { outline: none }
 small { color: var(--error); font-size: 12px }
 #difference { margin-top: 12px }
 #apply, #compare { width: 100%; min-height: 44px; margin-top: 18px; color: var(--accent); background: var(--tint) }
@@ -148,7 +161,10 @@ dialog .primary { margin-top: 18px }
 @media (max-height: 800px) and (min-width: 901px) {
   header .wrap { height: 64px }
   main.wrap { margin-block: 16px }
-  section { margin-top: 13px; padding-top: 13px }
+  section, .mass:first-of-type { margin-top: 10px; padding-top: 10px }
+  .pair { margin-top: 6px }
+  .friction h3, .friction input + .row { margin-block: 3px }
+  #apply { margin-top: 10px }
   aside { padding-block: 14px 18px }
   .transport { padding-block: 15px }
 }

@@ -41,9 +41,11 @@ function draw() {
   if (!sim.running) {
     const readings = angleValues.map((span, i) => 'Massa ' + (i + 1) + ' a ' + span.textContent)
     if (sim.compare) readings.push('Distanza tra le masse terminali ' + distance.textContent)
-    const help = sim.live ? 'Tieni premute le frecce sui controlli delle masse per tirarle.' :
-      'Usa le frecce sui controlli degli angoli per ruotare le aste.'
-    canvas.setAttribute('aria-label', readings.join('. ') + '. ' + help)
+    if (sim.params.pivotFriction === 100) readings.push('Perno superiore bloccato')
+    if (sim.params.jointFriction === 100) readings.push('Cerniera centrale bloccata')
+    if (!sim.live) readings.push('Usa le frecce sui controlli degli angoli per ruotare le aste')
+    else if (!sim.locked) readings.push('Tieni premute le frecce sul controllo della massa mobile per tirarla')
+    canvas.setAttribute('aria-label', readings.join('. ') + '.')
   }
 }
 
@@ -55,6 +57,16 @@ function tick(timestamp) {
   frame = requestAnimationFrame(tick)
 }
 
+function hintText() {
+  if (sim.live) {
+    if (sim.locked) return 'Riduci l’attrito di un perno e applica i parametri'
+    if (!sim.canGrab(0)) return 'Trascina la massa arancione e lasciala andare'
+    return 'Trascina una massa e lasciala andare'
+  }
+  if (selected >= 0) return 'Indica la destinazione di ' + (selected ? 'm₂' : 'm₁') + ' o premi Esc'
+  return 'Trascina le masse per cambiare la posizione iniziale'
+}
+
 function refresh() {
   const running = sim.running
   const waiting = sim.live && !running && sim.time === 0
@@ -62,15 +74,17 @@ function refresh() {
   $('#experiment').classList.toggle('running', running)
   $('#prepare').setAttribute('aria-pressed', !sim.live)
   $('#live').setAttribute('aria-pressed', sim.live)
-  $('#status').textContent = running ? 'In moto' : sim.time ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
+  $('#status').textContent = sim.locked ? 'Perni bloccati' : running ? 'In moto' :
+    sim.time ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
   $('#play').hidden = waiting
+  $('#play').disabled = sim.locked
   $('#play span').textContent = running ? 'Pausa' : sim.time ? 'Riprendi' : 'Avvia'
-  $('#hint').textContent = sim.live ? 'Trascina una massa e lasciala andare' : selected >= 0
-    ? 'Indica la destinazione di ' + (selected ? 'm₂' : 'm₁') + ' o premi Esc'
-    : 'Trascina le masse per cambiare la posizione iniziale'
+  $('#hint').textContent = hintText()
   angles.forEach((button, i) => {
+    button.disabled = sim.live && !sim.canGrab(i)
     button.setAttribute('aria-pressed', selected === i || sim.grip?.index === i)
-    button.title = sim.live ? 'Tieni premute le frecce per tirare' : 'Seleziona e ruota con le frecce'
+    button.title = button.disabled ? 'Massa bloccata' :
+      sim.live ? 'Tieni premute le frecce per tirare' : 'Seleziona e ruota con le frecce'
     button.setAttribute('aria-label', 'Massa ' + (i + 1) + '. ' + button.title)
   })
   $('#compare').hidden = sim.live
@@ -132,11 +146,18 @@ function reset(initial) {
   refresh()
 }
 
+function updateFriction(field) {
+  const text = field.value === '100' ? 'Bloccato · 100%' : field.value + '%'
+  $('#' + field.id + '-value').value = text
+  field.setAttribute('aria-valuetext', text)
+}
+
 function showParams() {
   for (const field of fields) {
     const value = field.id === 'delta' ? sim.delta : sim.params[field.id]
     field.value = String(value).replace('.', ',')
-    error(field, '')
+    if (field.type === 'range') updateFriction(field)
+    else error(field, '')
   }
 }
 
@@ -156,7 +177,7 @@ canvas.addEventListener('pointerdown', event => {
   const point = view.pointer(event)
   const hit = view.hit(point)
   if (sim.live) {
-    if (hit < 0) return
+    if (!sim.canGrab(hit)) return
     const center = view.points[hit]
     gesture = { id: event.pointerId, point, hit, dx: point.x - center.x, dy: point.y - center.y }
     canvas.setPointerCapture(event.pointerId)
@@ -192,7 +213,9 @@ function move(point) {
 canvas.addEventListener('pointermove', event => {
   const p = view.pointer(event)
   if (!gesture) {
-    canvas.style.cursor = selected >= 0 ? 'crosshair' : view.hit(p) >= 0 ? 'grab' : 'default'
+    const hit = view.hit(p)
+    const movable = sim.live ? sim.canGrab(hit) : hit >= 0
+    canvas.style.cursor = selected >= 0 ? 'crosshair' : movable ? 'grab' : 'default'
     return
   }
   if (gesture.id !== event.pointerId) return
@@ -228,7 +251,7 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 }
 
 function steer(index, event) {
-  if (gesture) return
+  if (gesture || !sim.canGrab(index)) return
   sim.advanceTo(event.timeStamp)
   if (event.type === 'keydown') heldKeys.add(event.key)
   else heldKeys.delete(event.key)
@@ -301,7 +324,9 @@ function defaults(example) {
   reset(example ? [10 * DEG, 10 * DEG] : START)
 }
 
-for (const field of fields) field.oninput = () => error(field, '')
+for (const field of fields) {
+  field.oninput = field.type === 'range' ? () => updateFriction(field) : () => error(field, '')
+}
 $('form').onsubmit = event => {
   event.preventDefault()
   const params = {}
@@ -309,6 +334,11 @@ $('form').onsubmit = event => {
   let invalid
   for (const field of fields) {
     if (field.id === 'delta' && !sim.compare) continue
+    if (field.type === 'range') {
+      if (!field.reportValidity()) return
+      params[field.id] = field.valueAsNumber
+      continue
+    }
     const raw = field.value.trim().replace(',', '.')
     const value = Number(raw)
     const min = Number(field.dataset.min)

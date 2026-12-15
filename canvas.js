@@ -82,6 +82,21 @@ export class View {
       ctx.stroke()
     }
 
+    // Il lucchetto sostituisce il punto centrale, senza occupare spazio accanto alla massa.
+    const lock = (p, radius) => {
+      ctx.save()
+      ctx.translate(p.x, p.y)
+      const size = radius / 10
+      ctx.scale(size, size)
+      ctx.strokeStyle = ctx.fillStyle = '#fff'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(0, -2, 3.2, Math.PI, turn)
+      ctx.stroke()
+      ctx.fillRect(-5, -2, 10, 8)
+      ctx.restore()
+    }
+
     if (showTrail && !preview) {
       sim.trails.forEach((trail, index) => {
         for (let i = 0; i + 1 < trail.length; i += 10) {
@@ -108,14 +123,20 @@ export class View {
 
     const r = this.radius
     line([pivot, first, second], color.rod, Math.max(3, r * 0.31))
-    circle(pivot, r * 0.77, color.surface, color.guide, 1.4)
-    circle(pivot, r * 0.48, color.rod)
-    circle(pivot, r * 0.16, color.surface)
     if (sim.compare) {
       ctx.setLineDash([7, 6])
       line([pivot, ...bodies[1]], color.accent, 3)
       ctx.setLineDash([])
       for (const p of bodies[1]) circle(p, r * 0.8, color.surface, color.accent, 3)
+    }
+    if (sim.params.pivotFriction === 100) {
+      const radius = Math.max(10, r * 0.76)
+      circle(pivot, radius, '#354663', color.surface, 2)
+      lock(pivot, radius)
+    } else {
+      circle(pivot, r * 0.77, color.surface, color.guide, 1.4)
+      circle(pivot, r * 0.48, color.rod)
+      circle(pivot, r * 0.16, color.surface)
     }
 
     if (sim.grip) {
@@ -138,7 +159,8 @@ export class View {
       circle(p, r + 2, color.surface)
       ctx.restore()
       circle(p, r, hue)
-      circle(p, r * 0.26, '#fff')
+      if (index === 0 && sim.params.jointFriction === 100) lock(p, r)
+      else circle(p, r * 0.26, '#fff')
     }
 
     if ((!sim.running && !sim.time) || selected >= 0) {
