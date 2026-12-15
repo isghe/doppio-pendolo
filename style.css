@@ -97,7 +97,10 @@ span.timer { border-left: 1px solid var(--border); padding-left: 12px; margin-le
 .legend { top: 67px; bottom: auto; gap: 16px; flex-wrap: wrap; justify-content: center }
 .legend span::before { content: ""; width: 18px; border-top: 3px solid var(--rod) }
 .legend #legendB::before { border-color: var(--accent); border-top-style: dashed }
-.legend strong { font-variant-numeric: tabular-nums; color: var(--ink) }
+#distance {
+  flex: none; width: 5em; text-align: right; white-space: nowrap;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+}
 .transport { padding: 20px 24px; border-top: 1px solid var(--border) }
 .buttons { gap: 12px }
 .primary { color: white; background: #245ce7 }
