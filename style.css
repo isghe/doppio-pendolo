@@ -118,7 +118,11 @@ section { border-top: 1px solid var(--border); margin-top: 19px; padding-top: 19
 .mass:first-of-type { margin-top: 14px }
 .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--blue) }
 .m2 .dot { background: var(--orange) }
-.angle { background: var(--tint); color: var(--accent); min-height: 30px; border-radius: 8px; padding: 0 10px; font-size: 13px; font-variant-numeric: tabular-nums }
+.angle {
+  flex: 0 0 104px; min-height: 30px; justify-content: space-between; white-space: nowrap;
+  background: var(--tint); color: var(--accent); border-radius: 8px; padding: 0 10px;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+}
 .m2 .angle { background: var(--warm); color: var(--rust) }
 .angle:is(:hover,[aria-pressed=true]) { outline: 1px solid currentColor }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-top: 11px }
