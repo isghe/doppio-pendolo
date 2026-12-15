@@ -8,6 +8,7 @@ const view = new View(canvas)
 // Dopo una sospensione si recupera al massimo un quarto di secondo di moto.
 const sim = new Simulation({ maxElapsedMs: 250 })
 const decimal = new Intl.NumberFormat('it-IT', { useGrouping: false, maximumSignificantDigits: 17 })
+const MIN_DELTA_DEG = 1e-9
 const angles = [...document.querySelectorAll('.angle')]
 const angleValues = angles.map(button => button.querySelector('span'))
 const hint = $('.hint')
@@ -378,8 +379,15 @@ $('form').onsubmit = event => {
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw) || !Number.isFinite(value) || value < min || value > max) {
       error(field, 'Da ' + number(min) + ' a ' + number(max))
       invalid ??= field
-    } else if (field.id === 'delta') delta = value || 0
-    else params[field.id] = value
+    } else if (field.id === 'delta') {
+      // Controlla il testo anche quando la conversione di uno scarto minuscolo restituisce zero.
+      if (Math.abs(value) < MIN_DELTA_DEG && /[1-9]/.test(raw)) {
+        error(field, 'Usa 0° o uno scarto di almeno ' + decimal.format(MIN_DELTA_DEG) + '° in valore assoluto.')
+        invalid ??= field
+      } else {
+        delta = value || 0
+      }
+    } else params[field.id] = value
   }
   if (invalid) return invalid.focus()
   sim.params = params

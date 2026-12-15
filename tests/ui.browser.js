@@ -98,6 +98,25 @@ for (const engine of [chromium, firefox]) {
       assert.equal(await page.textContent('#distance'), '0 mm')
     })
 
+    test('lo scarto ammette zero e ±10⁻⁹° e rifiuta valori non nulli sotto soglia', async t => {
+      const page = await openPage(t)
+      await page.click('#compare')
+      for (const delta of ['-0,00', '0,000000001', '-0.000000001']) {
+        await page.fill('#delta', delta)
+        await page.click('#apply')
+        assert.equal(await page.getAttribute('#delta', 'aria-invalid'), 'false')
+        assert.equal(await page.textContent('#distance'), delta === '-0,00' ? '0 mm' : '<0,01 mm')
+      }
+      const legend = await page.textContent('#legendB')
+      for (const delta of ['0,0000000009', '-0.000000000000001', '0,' + '0'.repeat(330) + '1']) {
+        await page.fill('#delta', delta)
+        await page.click('#apply')
+        assert.equal(await page.getAttribute('#delta', 'aria-invalid'), 'true')
+        assert.match(await page.textContent('#delta-error'), /0,000000001°/)
+        assert.equal(await page.textContent('#legendB'), legend)
+      }
+    })
+
     test('pausa al clic e al tocco, ripresa e salto temporale', async t => {
       const page = await openPage(t)
       // Pilota due fotogrammi senza attendere la durata reale della sospensione.

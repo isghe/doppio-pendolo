@@ -31,7 +31,7 @@ Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la mas
 - Il rilascio dopo uno spostamento definisce una nuova posizione iniziale con velocità nulle. **Ripristina** recupera questa posizione anche dopo una simulazione. **Predefiniti** ripristina la configurazione originale.
 - Premere **Confronta** e poi **Avvia**. Con i valori predefiniti A parte da 120° e −10°, B da 120° e −9,99°. La distanza tra le masse terminali passa da circa 0,17 mm a 0,61 m dopo 8 s e a 1,90 m dopo 9 s. La distanza può anche diminuire.
 - Impostare lo scarto a zero e premere **Applica parametri** per sovrapporre esattamente i due moti. Nella guida si può provare anche il caso con entrambi gli angoli a 10°. A parità di scarto di 0,01°, dopo 9 s la separazione resta inferiore a 1 mm.
-- Il campo e la legenda conservano anche scarti come 0,0000001° quando si riapre il confronto o si torna da Live. Una distanza positiva che arrotondata apparirebbe nulla viene indicata con `<0,01 mm`.
+- Lo scarto può essere zero oppure avere un valore assoluto compreso tra 0,000000001° e 180°, estremi inclusi. Uno scarto troppo piccolo viene segnalato senza modificare l'esperimento. Il campo e la legenda conservano le cifre quando si riapre il confronto o si torna da Live. Una distanza positiva che arrotondata apparirebbe nulla viene indicata con `<0,01 mm`.
 
 ## Attrito perni
 
