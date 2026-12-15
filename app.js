@@ -17,8 +17,8 @@ let selected = -1
 let resumeOnCancel = false
 let gesture = null
 let preview = null
-let lastFrame = null
 let frame = null
+const heldKeys = new Set()
 
 function number(value, digits = 2) {
   return String(Number(value.toFixed(digits))).replace('.', ',')
@@ -27,7 +27,7 @@ function number(value, digits = 2) {
 function draw() {
   view.draw(sim, selected, preview, $('#trail').checked)
   hint.hidden = sim.running || (sim.time > 0 && selected < 0) ||
-    view.lowest > view.height - 65
+    (!sim.live && view.lowest > view.height - 65)
   time.textContent = sim.time.toFixed(2).replace('.', ',') + ' s'
   if (sim.compare) {
     const d = preview ? sim.params.l2 * 2 * Math.abs(Math.sin(sim.delta * DEG / 2)) : sim.distance
@@ -41,40 +41,53 @@ function draw() {
   if (!sim.running) {
     const readings = angleValues.map((span, i) => 'Massa ' + (i + 1) + ' a ' + span.textContent)
     if (sim.compare) readings.push('Distanza tra le masse terminali ' + distance.textContent)
-    canvas.setAttribute('aria-label', readings.join('. ') + '. Usa le frecce sui controlli degli angoli per ruotare le aste.')
-  } else if (lastFrame === null) {
-    canvas.setAttribute('aria-label', 'Pendolo in moto. Metti in pausa per leggere gli angoli.')
+    const help = sim.live ? 'Tieni premute le frecce sui controlli delle masse per tirarle.' :
+      'Usa le frecce sui controlli degli angoli per ruotare le aste.'
+    canvas.setAttribute('aria-label', readings.join('. ') + '. ' + help)
   }
 }
 
 function tick(timestamp) {
   frame = null
   if (!sim.running || document.hidden) return
-  if (lastFrame !== null) sim.advance((timestamp - lastFrame) / 1000)
-  lastFrame = timestamp
+  sim.advanceTo(timestamp)
   draw()
   frame = requestAnimationFrame(tick)
 }
 
 function refresh() {
   const running = sim.running
+  const waiting = sim.live && !running && sim.time === 0
+  $('#experiment').classList.toggle('live', sim.live)
   $('#experiment').classList.toggle('running', running)
-  $('#status').textContent = running ? 'In moto' : sim.time ? 'In pausa' : 'Pronto'
+  $('#prepare').setAttribute('aria-pressed', !sim.live)
+  $('#live').setAttribute('aria-pressed', sim.live)
+  $('#status').textContent = running ? 'In moto' : sim.time ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
+  $('#play').hidden = waiting
   $('#play span').textContent = running ? 'Pausa' : sim.time ? 'Riprendi' : 'Avvia'
-  $('#hint').textContent = selected >= 0
+  $('#hint').textContent = sim.live ? 'Trascina una massa e lasciala andare' : selected >= 0
     ? 'Indica la destinazione di ' + (selected ? 'm₂' : 'm₁') + ' o premi Esc'
     : 'Trascina le masse per cambiare la posizione iniziale'
-  angles.forEach((button, i) => button.setAttribute('aria-pressed', selected === i))
+  angles.forEach((button, i) => {
+    button.setAttribute('aria-pressed', selected === i || sim.grip?.index === i)
+    button.title = sim.live ? 'Tieni premute le frecce per tirare' : 'Seleziona e ruota con le frecce'
+    button.setAttribute('aria-label', 'Massa ' + (i + 1) + '. ' + button.title)
+  })
+  $('#compare').hidden = sim.live
   $('.legend').hidden = !sim.compare
   $('#legendB').textContent = 'B · θ₂ ' + (sim.delta >= 0 ? '+' : '') + number(sim.delta, 6) + '°'
   $('#compare').setAttribute('aria-pressed', sim.compare)
   $('#compare span').textContent = sim.compare ? 'Termina confronto' : 'Confronta'
   $('#difference').hidden = !sim.compare
-  canvas.style.cursor = selected < 0 ? 'default' : 'crosshair'
+  canvas.style.cursor = sim.grip ? 'grabbing' : selected < 0 ? 'default' : 'crosshair'
+  if (running) {
+    const description = sim.grip ? 'Presa sulla massa ' + (sim.grip.index + 1) : 'Pendolo in moto'
+    canvas.setAttribute('aria-label', description + '. Metti in pausa per leggere gli angoli.')
+  }
   if (!running || document.hidden) {
     cancelAnimationFrame(frame)
     frame = null
-    lastFrame = null
+    sim.lastUpdate = null
   } else if (frame === null) {
     frame = requestAnimationFrame(tick)
   }
@@ -82,12 +95,24 @@ function refresh() {
 }
 
 function clearSelection() {
+  const pointer = gesture?.id
   selected = -1
   preview = null
   gesture = null
+  heldKeys.clear()
+  if (pointer !== undefined && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
 }
 
-function cancel() {
+function endLive(timestamp) {
+  if (!sim.live || (!gesture && !sim.grip)) return
+  sim.advanceTo(timestamp)
+  sim.finishGesture()
+  clearSelection()
+  refresh()
+}
+
+function cancel(timestamp) {
+  if (sim.live) return endLive(timestamp)
   if (selected < 0) return
   sim.running = resumeOnCancel
   clearSelection()
@@ -107,16 +132,54 @@ function reset(initial) {
   refresh()
 }
 
+function showParams() {
+  for (const field of fields) {
+    const value = field.id === 'delta' ? sim.delta : sim.params[field.id]
+    field.value = String(value).replace('.', ',')
+    error(field, '')
+  }
+}
+
+function setMode(live) {
+  if (sim.live === live) return
+  clearSelection()
+  sim.setLive(live)
+  showParams()
+  refresh()
+}
+
+$('#live').onclick = () => setMode(true)
+$('#prepare').onclick = () => setMode(false)
+
 canvas.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !event.isPrimary || gesture) return
+  if (event.button !== 0 || !event.isPrimary || gesture || heldKeys.size) return
   const point = view.pointer(event)
   const hit = view.hit(point)
+  if (sim.live) {
+    if (hit < 0) return
+    const center = view.points[hit]
+    gesture = { id: event.pointerId, point, hit, dx: point.x - center.x, dy: point.y - center.y }
+    canvas.setPointerCapture(event.pointerId)
+    return
+  }
   const destination = selected >= 0
   if (!destination && hit < 0) return
   if (!destination) select(hit)
   canvas.setPointerCapture(event.pointerId)
   gesture = { id: event.pointerId, point, destination }
 })
+
+function pull(point, timestamp) {
+  const target = view.world({ x: point.x - gesture.dx, y: point.y - gesture.dy })
+  sim.advanceTo(timestamp)
+  if (sim.grip) {
+    sim.moveTarget(target)
+  } else {
+    sim.grab(gesture.hit, target)
+    sim.advanceTo(timestamp)
+    refresh()
+  }
+}
 
 function move(point) {
   const center = selected === 0 ? view.origin : view.points[0]
@@ -133,7 +196,8 @@ canvas.addEventListener('pointermove', event => {
     return
   }
   if (gesture.id !== event.pointerId) return
-  if (preview || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
+  if (preview || sim.grip || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
+    if (sim.live) return pull(p, event.timeStamp)
     canvas.style.cursor = 'grabbing'
     move(p)
   }
@@ -142,6 +206,13 @@ canvas.addEventListener('pointermove', event => {
 canvas.addEventListener('pointerup', event => {
   if (gesture?.id !== event.pointerId) return
   const p = view.pointer(event)
+  if (sim.live) {
+    if (sim.grip || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
+      pull(p, event.timeStamp)
+    }
+    endLive(event.timeStamp)
+    return
+  }
   if (preview || gesture.destination || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
     move(p)
     reset(preview)
@@ -152,31 +223,64 @@ canvas.addEventListener('pointerup', event => {
 
 for (const type of ['pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, event => {
-    if (gesture?.id === event.pointerId) cancel()
+    if (gesture?.id === event.pointerId) cancel(event.timeStamp)
   })
 }
 
+function steer(index, event) {
+  if (gesture) return
+  sim.advanceTo(event.timeStamp)
+  if (event.type === 'keydown') heldKeys.add(event.key)
+  else heldKeys.delete(event.key)
+  if (!heldKeys.size) return endLive(event.timeStamp)
+  const x = Number(heldKeys.has('ArrowRight')) - Number(heldKeys.has('ArrowLeft'))
+  const y = Number(heldKeys.has('ArrowDown')) - Number(heldKeys.has('ArrowUp'))
+  if (!sim.grip) {
+    const p = view.world(view.points[index])
+    sim.grab(index, { x: p.x + 0.05 * x, y: p.y + 0.05 * y })
+    sim.advanceTo(event.timeStamp)
+    refresh()
+  }
+  sim.grip.velocity = { x: 1.5 * x, y: 1.5 * y }
+}
+
 angles.forEach((button, i) => {
-  button.onclick = () => selected === i ? cancel() : select(i)
+  button.onclick = () => {
+    if (sim.live) button.focus()
+    else if (selected === i) cancel()
+    else select(i)
+  }
   button.onkeydown = event => {
     const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key]
     if (!direction) return
     event.preventDefault()
+    if (sim.live) {
+      if (!event.repeat) steer(i, event)
+      return
+    }
     const next = sim.current[0].slice(0, 2)
     next[i] += direction * DEG * (event.shiftKey ? 10 : 1)
     reset(next)
   }
+  button.onkeyup = event => {
+    if (sim.live && heldKeys.has(event.key)) steer(i, event)
+  }
+  button.onblur = event => {
+    if (heldKeys.size) endLive(event.timeStamp)
+  }
 })
 
-$('#play').onclick = () => {
-  clearSelection()
+$('#play').onclick = event => {
+  if (sim.live) endLive(event.timeStamp)
+  else clearSelection()
   sim.running = !sim.running
   refresh()
 }
 $('#reset').onclick = () => reset()
 $('#trail').onchange = draw
 for (const button of document.querySelectorAll('[data-speed]')) {
-  button.onclick = () => {
+  button.onclick = event => {
+    sim.advanceTo(event.timeStamp)
     $('.speeds [aria-pressed=true]').setAttribute('aria-pressed', false)
     button.setAttribute('aria-pressed', true)
     sim.speed = Number(button.dataset.speed)
@@ -189,13 +293,11 @@ function error(field, message) {
 }
 
 function defaults(example) {
+  if (example) setMode(false)
   sim.params = DEFAULTS
   sim.delta = 0.01
   sim.compare = example
-  for (const field of fields) {
-    field.value = field.defaultValue
-    error(field, '')
-  }
+  showParams()
   reset(example ? [10 * DEG, 10 * DEG] : START)
 }
 
@@ -245,7 +347,7 @@ function expand() {
 $('#expand').onclick = expand
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || guide.open) return
-  if (selected >= 0) cancel()
+  if (selected >= 0 || gesture || sim.grip) cancel(event.timeStamp)
   else if ($('.large')) expand()
 })
 $('#help').onclick = () => guide.showModal()
@@ -254,7 +356,11 @@ $('#example').onclick = () => {
   guide.close()
   defaults(true)
 }
-document.addEventListener('visibilitychange', refresh)
+window.addEventListener('blur', event => endLive(event.timeStamp))
+document.addEventListener('visibilitychange', event => {
+  if (document.hidden) endLive(event.timeStamp)
+  refresh()
+})
 function resize() {
   view.resize()
   draw()

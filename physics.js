@@ -18,14 +18,34 @@ export function project(angles, index, center, point) {
   return result
 }
 
+// La presa agisce sul centro della massa. Il limite è sul modulo, non sulle componenti.
+export function gripForce(state, params, grip) {
+  const [a, b, u, v] = state
+  const { l1, l2 } = params
+  const p = positions(state, params)[grip.index]
+  const vx = l1 * u * Math.cos(a) + grip.index * l2 * v * Math.cos(b)
+  const vy = -l1 * u * Math.sin(a) - grip.index * l2 * v * Math.sin(b)
+  const fx = 200 * (grip.target.x - p.x) - 24 * vx
+  const fy = 200 * (grip.target.y - p.y) - 24 * vy
+  const scale = 60 / Math.max(60, Math.hypot(fx, fy))
+  return { x: fx * scale, y: fy * scale }
+}
+
 // Equazioni di Lagrange divise per (m1 + m2) l1 e per m2 l2.
 // Risolviamo il sistema per le accelerazioni tangenziali l1 a'' e l2 b''.
-function rate([a, b, u, v], { m1, m2, l1, l2, g }) {
+function rate(state, params, grip) {
+  const [a, b, u, v] = state
+  const { m1, m2, l1, l2, g } = params
   const r = m2 / (m1 + m2)
   const c = Math.cos(a - b)
   const s = Math.sin(a - b)
-  const f = -g * Math.sin(a) - r * l2 * v * v * s
-  const q = -g * Math.sin(b) + l1 * u * u * s
+  let f = -g * Math.sin(a) - r * l2 * v * v * s
+  let q = -g * Math.sin(b) + l1 * u * u * s
+  if (grip) {
+    const { x, y } = gripForce(state, params, grip)
+    f += (x * Math.cos(a) - y * Math.sin(a)) / (m1 + m2)
+    if (grip.index === 1) q += (x * Math.cos(b) - y * Math.sin(b)) / m2
+  }
   const det = 1 - r * c * c
   return [u, v, (f - r * c * q) / (l1 * det), (q - c * f) / (l2 * det)]
 }
@@ -34,11 +54,11 @@ function offset(state, k, h) {
   return state.map((x, i) => x + h * k[i])
 }
 
-export function step(state, params, h = STEP) {
-  const k1 = rate(state, params)
-  const k2 = rate(offset(state, k1, h / 2), params)
-  const k3 = rate(offset(state, k2, h / 2), params)
-  const k4 = rate(offset(state, k3, h), params)
+export function step(state, params, h = STEP, grip = null) {
+  const k1 = rate(state, params, grip)
+  const k2 = rate(offset(state, k1, h / 2), params, grip)
+  const k3 = rate(offset(state, k2, h / 2), params, grip)
+  const k4 = rate(offset(state, k3, h), params, grip)
   return state.map((x, i) => x + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6)
 }
 

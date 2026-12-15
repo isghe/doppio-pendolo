@@ -10,9 +10,19 @@ Dalla cartella che contiene `index.html`, con Python 3 disponibile, eseguire
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Aprire [il simulatore](http://127.0.0.1:8000/) e premere **Avvia**. Il browser carica i moduli JavaScript via HTTP. Non occorrono installazione di pacchetti o compilazione.
+Aprire [il simulatore](http://127.0.0.1:8000/) e scegliere **Preparazione** o **Live**. Il browser carica i moduli JavaScript via HTTP. Non occorrono installazione di pacchetti o compilazione.
 
-## Esperimenti
+## Live
+
+Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la massa blu verso destra e trattenerla. La massa arancione oscilla già durante il gesto. Premere **Ripristina** e ripetere tirando la massa arancione per osservare la risposta del primo giunto. Una trazione esattamente verticale dal punto più basso può lasciare il sistema in equilibrio.
+
+- Il movimento parte al primo trascinamento. Un semplice tocco lascia il pendolo fermo. Il cerchio evidenzia la massa afferrata e un segmento tratteggiato indica la direzione della presa quando la massa resta indietro.
+- Al rilascio, o premendo Esc, il pendolo continua a muoversi con le velocità acquisite. Si può riafferrare una massa in movimento. **Pausa** sgancia la presa e congela il moto. Per ripartire, trascinare una massa o premere **Riprendi**.
+- Da tastiera usare Tab per raggiungere θ₁ o θ₂ e tenere premute le frecce. Due frecce insieme permettono un gesto diagonale. Lasciare l'ultima freccia o spostare il focus per sganciare la presa.
+- La velocità di riproduzione rallenta il tempo simulato anche durante la presa. **Applica parametri** e **Ripristina** riportano entrambe le masse al minimo.
+- Live usa un solo pendolo. Tornando a **Preparazione** si ritrovano gli angoli iniziali, i parametri e l'eventuale confronto salvati all'ingresso in Live.
+
+## Preparazione
 
 - Trascinare una massa con il mouse o il dito, oppure fare un primo tocco sulla massa e un secondo nella direzione voluta. Il cerchio tratteggiato indica il vincolo imposto dall'asta. Spostando la massa blu si conserva l'inclinazione assoluta della seconda asta.
 - Per usare la tastiera, raggiungere θ₁ o θ₂ con Tab e premere le frecce. Ogni pressione varia l'angolo di 1°, oppure di 10° con Maiusc. Esc annulla una selezione o un trascinamento in corso.
@@ -35,6 +45,8 @@ c L₁ u' + L₂ v'   = −g sin(b) + L₁ u² s
 
 Il determinante del sistema nelle accelerazioni tangenziali è `1 − r c²`, positivo per masse positive. L'energia potenziale vale zero quando entrambe le masse sono all'altezza del perno.
 
+In Live il puntatore definisce un bersaglio in metri. Una molla smorzata esercita sulla massa afferrata la forza `F = 200 (bersaglio − posizione) − 24 velocità`, in unità SI, limitata a 60 N. Per `t(θ) = (cos θ, −sin θ)` il termine aggiunto alla prima equazione delle accelerazioni è `F · t(a) / (m₁ + m₂)`. Solo afferrando m₂ si aggiunge anche `F · t(b) / m₂` alla seconda. La forza viene ricalcolata a ogni valutazione di Runge-Kutta. Lo smorzamento agisce solo durante la presa e il moto libero conserva i giunti ideali.
+
 `simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
 
 Si possono scegliere masse da 0,5 a 2 kg, lunghezze da 0,75 a 1,5 m e gravità da 1 a 12 m/s². La verifica numerica dell'energia riguarda i primi 10 s con gli angoli dell'esperimento di riferimento. Nel regime caotico anche piccoli errori di integrazione possono amplificarsi nel tempo.
@@ -47,6 +59,6 @@ Con Node.js 24 dalla stessa cartella eseguire
 node --test
 ```
 
-I test verificano geometria, simmetria, energia, indipendenza dalla frequenza di disegno, campionamento delle scie e confronto fra traiettorie.
+I test verificano geometria, simmetria, energia, indipendenza dalla frequenza di disegno, campionamento delle scie e confronto fra traiettorie. In Live verificano anche la risposta di entrambe le masse, la continuità al rilascio, i gesti brevi, i limiti di forza e il ritorno in Preparazione.
 
 Per pubblicare il sito su un server statico copiare insieme `index.html`, `mark.svg`, `style.css`, `app.js`, `canvas.js`, `physics.js` e `simulation.js`. I percorsi sono relativi e funzionano anche in una sottocartella.

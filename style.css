@@ -39,6 +39,15 @@ svg { flex: none; width: 20px; height: 20px; stroke: currentColor; fill: none; s
 .wrap { width: min(1320px, 93%); margin: auto }
 header { background: var(--surface); border-bottom: 1px solid var(--border) }
 header .wrap { height: 76px }
+.modes {
+  display: flex; padding: 4px; background: var(--soft); border-radius: 12px;
+  position: absolute; left: 50%; transform: translateX(-50%);
+}
+.modes button { min-height: 36px; border-radius: 9px; color: var(--muted); min-width: 90px }
+.modes button:hover { color: var(--ink) }
+.modes [aria-pressed=true] { color: var(--accent); background: var(--surface); box-shadow: var(--shadow) }
+#live::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50% }
+#live[aria-pressed=true]::before { background: #10ae78 }
 h1 { font-size: 23px; letter-spacing: -.8px; gap: 12px }
 h2 { font-size: 19px; letter-spacing: -.45px }
 h3 { font-size: 15px; font-weight: 650 }
@@ -82,6 +91,9 @@ span.timer { border-left: 1px solid var(--border); padding-left: 12px; margin-le
 .switch input:checked + span::before { transform: translateX(14px) }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px }
 .hint, .legend { bottom: 22px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 96%; color: var(--muted) }
+.live .hint { bottom: auto; top: max(54px, 24%) }
+.live:not(.running) #status::before { background: #10ae78 }
+#play[hidden] + #reset span { display: block }
 .legend { top: 67px; bottom: auto; gap: 16px; flex-wrap: wrap; justify-content: center }
 .legend span::before { content: ""; width: 18px; border-top: 3px solid var(--rod) }
 .legend #legendB::before { border-color: var(--accent); border-top-style: dashed }
@@ -154,6 +166,11 @@ dialog .primary { margin-top: 18px }
   #help svg { display: none }
   aside { padding: 16px 18px }
 }
+@media (max-width: 740px) {
+  header .wrap { height: auto; flex-wrap: wrap; padding-block: 8px; gap: 6px }
+  .modes { order: 3; width: 100%; position: static; transform: none }
+  .modes button { flex: 1 }
+}
 @media (max-width: 560px) {
   .transport { padding: 12px 10px }
   #play, #reset { min-width: 0; height: 42px; padding: 0 10px; font-size: 13px; gap: 4px }
@@ -180,5 +197,6 @@ dialog .primary { margin-top: 18px }
   .transport { padding-block: 6px }
   .overlay { inset: 4px 8px auto }
   .hint { bottom: 5px; padding: 4px 8px }
+  .live .hint { bottom: auto; top: 21% }
   .legend { top: 46px; padding: 4px 8px }
 }

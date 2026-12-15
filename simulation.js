@@ -5,11 +5,40 @@ const MAX_POINTS = 300
 
 export class Simulation {
   constructor() {
+    this.live = false
     this.params = DEFAULTS
     this.speed = 1
     this.compare = false
     this.delta = 0.01
     this.reset(START)
+  }
+
+  setLive(live) {
+    if (this.live === live) return
+    this.live = live
+    if (live) {
+      const { params, initial, compare, delta } = this
+      this.preparation = { params, initial, compare, delta }
+      this.compare = false
+    } else {
+      Object.assign(this, this.preparation)
+      this.preparation = null
+    }
+    this.reset()
+  }
+
+  grab(index, target) {
+    if (!this.live) return
+    this.grip = { index, target, start: this.steps }
+    this.running = true
+  }
+
+  moveTarget(target) {
+    if (this.grip) this.grip.target = target
+  }
+
+  release() {
+    this.grip = null
   }
 
   states([a, b]) {
@@ -19,7 +48,9 @@ export class Simulation {
   }
 
   reset(angles = this.initial) {
-    this.initial = angles.slice(0, 2)
+    this.release()
+    this.lastUpdate = null
+    this.initial = this.live ? [0, 0] : angles.slice(0, 2)
     this.current = this.states(this.initial)
     this.trails = this.current.map(() => [])
     this.steps = 0
@@ -37,6 +68,25 @@ export class Simulation {
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
 
+  // Eventi e fotogrammi condividono la stessa linea temporale, in millisecondi.
+  // Prima di cambiare bersaglio si integra fino al tempo dell'evento.
+  advanceTo(timestamp) {
+    if (!this.running) return
+    if (this.lastUpdate !== null) {
+      if (timestamp <= this.lastUpdate) return
+      this.advance((timestamp - this.lastUpdate) / 1000)
+    }
+    this.lastUpdate = timestamp
+  }
+
+  finishGesture() {
+    // Anche un gesto più breve di un passo deve produrre una risposta.
+    if (this.grip && this.steps === this.grip.start && this.running) {
+      this.advance((1 - this.remainder) * STEP / this.speed)
+    }
+    this.release()
+  }
+
   advance(seconds) {
     if (!this.running) return
     this.remainder += seconds * this.speed / STEP
@@ -44,10 +94,15 @@ export class Simulation {
     this.remainder -= count
     for (let i = 0; i < count; i++) {
       this.steps++
+      if (this.grip?.velocity) {
+        const { target, velocity } = this.grip
+        target.x += velocity.x * STEP
+        target.y += velocity.y * STEP
+      }
       // Due sottopassi per limitare la deriva energetica anche con masse molto diverse.
       this.current = this.current.map(state => {
-        const mid = step(state, this.params, STEP / 2)
-        return step(mid, this.params, STEP / 2)
+        const mid = step(state, this.params, STEP / 2, this.grip)
+        return step(mid, this.params, STEP / 2, this.grip)
       })
       if (this.steps % SAMPLE_STEPS === 0) {
         this.current.forEach((state, index) => {

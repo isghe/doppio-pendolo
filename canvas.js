@@ -36,11 +36,15 @@ export class View {
     return { x: this.origin.x + point.x * this.scale, y: this.origin.y + point.y * this.scale }
   }
 
+  world(point) {
+    return { x: (point.x - this.origin.x) / this.scale, y: (point.y - this.origin.y) / this.scale }
+  }
+
   draw(sim, selected, preview, showTrail) {
     const { ctx, width, height, color } = this
     const compact = width < 550
     const short = height < 360
-    const margin = short ? 18 : compact ? 26 : 40
+    const margin = short ? (sim.live ? 28 : 18) : compact ? 26 : 40
     const top = sim.compare ? (short ? 83 : compact ? 86 : 105) : 0
     const reach = Math.min(width, height - top) / 2 - margin
     this.scale = Math.max(12, reach) / (sim.params.l1 + sim.params.l2)
@@ -89,7 +93,7 @@ export class View {
     }
 
     ctx.setLineDash([4, 6])
-    if (!sim.running && (!sim.time || selected >= 0)) {
+    if (!sim.live && !sim.running && (!sim.time || selected >= 0)) {
       for (const [i, center] of [pivot, first].entries()) {
         const radius = (i ? sim.params.l2 : sim.params.l1) * this.scale
         const hue = i ? color.orange : color.blue
@@ -114,9 +118,19 @@ export class View {
       for (const p of bodies[1]) circle(p, r * 0.8, color.surface, color.accent, 3)
     }
 
+    if (sim.grip) {
+      const { index, target } = sim.grip
+      const tip = this.screen(target)
+      const hue = index ? color.orange : color.blue
+      ctx.setLineDash([4, 5])
+      line([this.points[index], tip], hue, 1.8)
+      ctx.setLineDash([])
+      circle(tip, 4, color.surface, hue, 2)
+    }
+
     for (const [index, p] of this.points.entries()) {
       const hue = index ? color.orange : color.blue
-      if (selected === index) circle(p, r + 6, null, hue, 2)
+      if (selected === index || sim.grip?.index === index) circle(p, r + 6, null, hue, 2)
       ctx.save()
       ctx.shadowColor = '#18274440'
       ctx.shadowBlur = 7

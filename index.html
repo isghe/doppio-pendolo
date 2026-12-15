@@ -12,6 +12,10 @@
   <header>
     <div class="wrap row">
       <h1><img src="./mark.svg" width="38" height="38" alt="">Doppio pendolo</h1>
+      <div class="modes" role="group" aria-label="Modalità">
+        <button id="prepare" aria-pressed="true">Preparazione</button>
+        <button id="live" aria-pressed="false">Live</button>
+      </div>
       <div class="tools">
         <button id="help"><svg aria-hidden="true" viewBox="0 0 24 24" class="guide"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.7 2.5c-1.6 1-1.7 1.4-1.7 2.5M12 17v.1"/></svg> Guida</button>
         <button id="theme" class="icon" aria-label="Tema scuro" title="Tema scuro" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" class="moon"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg><svg aria-hidden="true" viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
@@ -89,12 +93,15 @@
 
   <dialog aria-labelledby="guide-title">
     <div class="row"><h2 id="guide-title">Come si usa</h2><button class="icon" id="close" aria-label="Chiudi guida"><svg aria-hidden="true" viewBox="0 0 24 24" class="close"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-    <h3>Posiziona le masse</h3>
+    <h3>Live</h3>
+    <p>Trascina una massa di lato e lasciala andare. L'altra reagisce mentre la muovi. Puoi riafferrarla al volo. La linea tratteggiata indica verso dove stai tirando. La velocità di riproduzione rallenta anche il tempo durante il gesto.</p>
+    <p>Da tastiera, porta il focus su θ₁ o θ₂ e tieni premute le frecce per tirare la massa. Rilascia tutte le frecce per lasciarla andare. Ripristina riporta entrambe le masse in basso.</p>
+    <h3>Preparazione</h3>
     <p>Trascina un punto oppure toccalo e indica la destinazione con un secondo tocco. La massa blu ruota attorno al perno e porta con sé quella arancione. La massa arancione ruota attorno a quella blu.</p>
     <p>Da tastiera, porta il focus su θ₁ o θ₂ e usa le frecce per ruotare di 1° oppure Maiusc e freccia per 10°. Gli angoli partono dalla verticale verso il basso. Esc annulla una selezione.</p>
     <h3>Avvia e ripeti</h3>
     <p>Dopo uno spostamento, premi Avvia per partire da fermo. Ripristina recupera la posizione scelta. Per cambiare masse, lunghezze o gravità usa Applica parametri.</p>
-    <h3>Confronta due traiettorie</h3>
+    <h3>Confronta due traiettorie in Preparazione</h3>
     <p>Confronta aggiunge un secondo pendolo. Con i valori predefiniti la differenza iniziale di appena 0,01° porta le due masse finali a circa 1,9 m di distanza dopo 9 secondi. Prova poi con entrambe le aste a 10° e osserva quanto restano vicine.</p>
     <button class="primary" id="example">Prova con 10° e 10°</button>
   </dialog>
