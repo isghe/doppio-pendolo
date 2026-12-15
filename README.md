@@ -12,6 +12,8 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Aprire [il simulatore](http://127.0.0.1:8000/) e scegliere **Preparazione** o **Live**. Il browser carica i moduli JavaScript via HTTP. Non occorrono installazione di pacchetti o compilazione.
 
+Durante il moto, un clic o un tocco sul disegno mette in pausa la simulazione, anche in Confronta. **Riprendi** continua dalla posizione raggiunta, con le stesse velocità e scie.
+
 ## Live
 
 Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la massa blu verso destra e trattenerla. La massa arancione oscilla già durante il gesto. Premere **Ripristina** e ripetere tirando la massa arancione per osservare la risposta del primo giunto. Una trazione esattamente verticale dal punto più basso può lasciare il sistema in equilibrio.

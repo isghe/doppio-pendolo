@@ -19,6 +19,8 @@ let resumeOnCancel = false
 let gesture = null
 let preview = null
 let frame = null
+// Una pausa può arrivare prima del primo passo fisico, con il tempo ancora a zero.
+let started = false
 const heldKeys = new Set()
 
 function number(value, digits = 2) {
@@ -27,7 +29,7 @@ function number(value, digits = 2) {
 
 function draw() {
   view.draw(sim, selected, preview, $('#trail').checked)
-  hint.hidden = sim.running || (sim.time > 0 && selected < 0) ||
+  hint.hidden = sim.running || (started && selected < 0) ||
     (!sim.live && view.lowest > view.height - 65)
   time.textContent = sim.time.toFixed(2).replace('.', ',') + ' s'
   if (sim.compare) {
@@ -70,16 +72,17 @@ function hintText() {
 
 function refresh() {
   const running = sim.running
-  const waiting = sim.live && !running && sim.time === 0
+  if (running) started = true
+  const waiting = sim.live && !started
   $('#experiment').classList.toggle('live', sim.live)
   $('#experiment').classList.toggle('running', running)
   $('#prepare').setAttribute('aria-pressed', !sim.live)
   $('#live').setAttribute('aria-pressed', sim.live)
   $('#status').textContent = sim.locked ? 'Perni bloccati' : running ? 'In moto' :
-    sim.time ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
+    started ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
   $('#play').hidden = waiting
   $('#play').disabled = sim.locked
-  $('#play span').textContent = running ? 'Pausa' : sim.time ? 'Riprendi' : 'Avvia'
+  $('#play span').textContent = running ? 'Pausa' : started ? 'Riprendi' : 'Avvia'
   $('#hint').textContent = hintText()
   angles.forEach((button, i) => {
     button.disabled = sim.live && !sim.canGrab(i)
@@ -94,7 +97,7 @@ function refresh() {
   $('#compare').setAttribute('aria-pressed', sim.compare)
   $('#compare span').textContent = sim.compare ? 'Termina confronto' : 'Confronta'
   $('#difference').hidden = !sim.compare
-  canvas.style.cursor = sim.grip ? 'grabbing' : selected < 0 ? 'default' : 'crosshair'
+  canvas.style.cursor = sim.grip ? 'grabbing' : running ? 'pointer' : selected < 0 ? 'default' : 'crosshair'
   if (running) {
     const description = sim.grip ? 'Presa sulla massa ' + (sim.grip.index + 1) : 'Pendolo in moto'
     canvas.setAttribute('aria-label', description + '. Metti in pausa per leggere gli angoli.')
@@ -143,6 +146,7 @@ function select(index) {
 
 function reset(initial) {
   clearSelection()
+  started = false
   sim.reset(initial)
   refresh()
 }
@@ -179,6 +183,7 @@ function showParams() {
 function setMode(live) {
   if (sim.live === live) return
   clearSelection()
+  started = false
   sim.setLive(live)
   showParams()
   refresh()
@@ -191,6 +196,12 @@ canvas.addEventListener('pointerdown', event => {
   if (event.button !== 0 || !event.isPrimary || gesture || heldKeys.size) return
   const point = view.pointer(event)
   const hit = view.hit(point)
+  const running = sim.running
+  if (running && (hit < 0 || (sim.live && !sim.canGrab(hit)))) {
+    gesture = { id: event.pointerId, point, pauseOnly: true }
+    canvas.setPointerCapture(event.pointerId)
+    return
+  }
   if (sim.live) {
     if (!sim.canGrab(hit)) return
     const center = view.points[hit]
@@ -202,7 +213,7 @@ canvas.addEventListener('pointerdown', event => {
   if (!destination && hit < 0) return
   if (!destination) select(hit)
   canvas.setPointerCapture(event.pointerId)
-  gesture = { id: event.pointerId, point, destination }
+  gesture = { id: event.pointerId, point, destination, running }
 })
 
 function pull(point, timestamp) {
@@ -230,11 +241,12 @@ canvas.addEventListener('pointermove', event => {
   if (!gesture) {
     const hit = view.hit(p)
     const movable = sim.live ? sim.canGrab(hit) : hit >= 0
-    canvas.style.cursor = selected >= 0 ? 'crosshair' : movable ? 'grab' : 'default'
+    canvas.style.cursor = selected >= 0 ? 'crosshair' : movable ? 'grab' : sim.running ? 'pointer' : 'default'
     return
   }
   if (gesture.id !== event.pointerId) return
   if (preview || sim.grip || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
+    if (gesture.pauseOnly) return clearSelection()
     if (sim.live) return pull(p, event.timeStamp)
     canvas.style.cursor = 'grabbing'
     move(p)
@@ -244,14 +256,20 @@ canvas.addEventListener('pointermove', event => {
 canvas.addEventListener('pointerup', event => {
   if (gesture?.id !== event.pointerId) return
   const p = view.pointer(event)
+  const dragged = preview || sim.grip || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4
+  if (!dragged && (sim.running || gesture.running)) {
+    clearSelection()
+    sim.running = false
+    refresh()
+    return
+  }
+  if (gesture.pauseOnly) return clearSelection()
   if (sim.live) {
-    if (sim.grip || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
-      pull(p, event.timeStamp)
-    }
+    if (dragged) pull(p, event.timeStamp)
     endLive(event.timeStamp)
     return
   }
-  if (preview || gesture.destination || Math.hypot(p.x - gesture.point.x, p.y - gesture.point.y) >= 4) {
+  if (dragged || gesture.destination) {
     move(p)
     reset(preview)
   } else {
@@ -261,7 +279,9 @@ canvas.addEventListener('pointerup', event => {
 
 for (const type of ['pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, event => {
-    if (gesture?.id === event.pointerId) cancel(event.timeStamp)
+    if (gesture?.id !== event.pointerId) return
+    if (gesture.pauseOnly) clearSelection()
+    else cancel(event.timeStamp)
   })
 }
 
