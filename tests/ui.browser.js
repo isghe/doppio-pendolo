@@ -49,9 +49,19 @@ async function waitForMotion(page) {
 
 for (const engine of [chromium, firefox]) {
   const channel = engine === chromium ? process.env.PLAYWRIGHT_CHROMIUM_CHANNEL : undefined
-  describe(channel || engine.name(), () => {
+  const name = channel || engine.name()
+  describe(name, () => {
     let browser
-    before(async () => { browser = await engine.launch({ channel }) })
+    before(async () => {
+      try {
+        browser = await engine.launch({ channel })
+      } catch (error) {
+        const hint = channel
+          ? 'Controlla PLAYWRIGHT_CHROMIUM_CHANNEL e l’installazione del browser selezionato.'
+          : 'Se mancano i browser, esegui `npx playwright install chromium firefox`.'
+        throw new Error('Impossibile avviare ' + name + '. ' + hint, { cause: error })
+      }
+    })
     after(async () => { await browser?.close() })
 
     async function openPage(t, width = 1366) {
