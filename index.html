@@ -85,21 +85,21 @@
             <label>Scarto iniziale di θ₂<span class="input"><input id="delta" inputmode="decimal" value="0,01" data-min="-180" data-max="180" aria-describedby="delta-error"><span>°</span></span><small id="delta-error"></small></label>
           </div>
         </section>
-        <section class="friction" aria-labelledby="friction-title">
-          <h3 id="friction-title">Attrito perni <span>Effetto immediato</span></h3>
-          <div class="row">
-            <label for="pivotFriction">Perno superiore</label>
-            <output for="pivotFriction" id="pivotFriction-value">0%</output>
-          </div>
-          <input type="range" min="0" max="100" step="1" value="0" id="pivotFriction">
-          <div class="row">
-            <label for="jointFriction">Cerniera centrale</label>
-            <output for="jointFriction" id="jointFriction-value">0%</output>
-          </div>
-          <input type="range" min="0" max="100" step="1" value="0" id="jointFriction">
-        </section>
         <button type="submit" id="apply">Applica parametri</button>
       </form>
+      <section class="friction" aria-labelledby="friction-title">
+        <h3 id="friction-title">Attrito perni <span>Effetto immediato</span></h3>
+        <div class="row">
+          <label for="pivotFriction">Perno superiore</label>
+          <output for="pivotFriction" id="pivotFriction-value">0%</output>
+        </div>
+        <input type="range" min="0" max="100" step="1" value="0" id="pivotFriction">
+        <div class="row">
+          <label for="jointFriction">Cerniera centrale</label>
+          <output for="jointFriction" id="jointFriction-value">0%</output>
+        </div>
+        <input type="range" min="0" max="100" step="1" value="0" id="jointFriction">
+      </section>
       <button id="compare" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" class="compare"><path d="M4 5c7 0 6 14 14 14m-3-3 3 3-3 3M4 19c7 0 6-14 14-14m-3-3 3 3-3 3"/></svg><span>Confronta</span></button>
     </aside>
   </main>

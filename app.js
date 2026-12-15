@@ -13,6 +13,7 @@ const time = $('#time')
 const distance = $('#distance')
 const guide = $('dialog')
 const fields = [...document.querySelectorAll('form input')]
+const sliders = document.querySelectorAll('.friction input')
 let selected = -1
 let resumeOnCancel = false
 let gesture = null
@@ -167,8 +168,11 @@ function showParams() {
   for (const field of fields) {
     const value = field.id === 'delta' ? sim.delta : sim.params[field.id]
     field.value = String(value).replace('.', ',')
-    if (field.type === 'range') updateFriction(field)
-    else error(field, '')
+    error(field, '')
+  }
+  for (const slider of sliders) {
+    slider.value = sim.params[slider.id]
+    updateFriction(slider)
   }
 }
 
@@ -335,9 +339,8 @@ function defaults(example) {
   reset(example ? [10 * DEG, 10 * DEG] : START)
 }
 
-for (const field of fields) {
-  field.oninput = field.type === 'range' ? changeFriction : () => error(field, '')
-}
+for (const slider of sliders) slider.oninput = changeFriction
+for (const field of fields) field.oninput = () => error(field, '')
 $('form').onsubmit = event => {
   event.preventDefault()
   const params = { ...sim.params }
@@ -345,7 +348,6 @@ $('form').onsubmit = event => {
   let invalid
   for (const field of fields) {
     if (field.id === 'delta' && !sim.compare) continue
-    if (field.type === 'range') continue
     const raw = field.value.trim().replace(',', '.')
     const value = Number(raw)
     const min = Number(field.dataset.min)
