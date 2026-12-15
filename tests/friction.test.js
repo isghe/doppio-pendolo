@@ -138,6 +138,107 @@ test('vincoli per 60 secondi in confronto e Live rallentato, inclusi i due blocc
   }
 })
 
+test('i cursori cambiano il moto dal passo successivo senza azzerare stato o scie', () => {
+  const sim = experiment(0, 0)
+  sim.running = true
+  sim.advance(0.337)
+  const before = structuredClone([sim.current, sim.trails, sim.time, sim.remainder])
+  sim.setFriction('pivotFriction', 52)
+  sim.setFriction('jointFriction', 87)
+  assert.deepEqual([sim.current, sim.trails, sim.time, sim.remainder], before)
+  assert.ok(sim.running)
+  const expected = { ...DEFAULTS, pivotFriction: 52, jointFriction: 87 }
+  const mid = step(before[0][0], expected, STEP / 2)
+  sim.advance(STEP)
+  assert.deepEqual(sim.current[0], step(mid, expected, STEP / 2))
+})
+
+test('il blocco in movimento conserva la posa e il momento angolare libero dei due pendoli', () => {
+  for (const key of ['pivotFriction', 'jointFriction']) {
+    const sim = experiment(0, 0, { l1: 1.4, l2: 0.9, m2: 1.7 })
+    sim.compare = true
+    sim.delta = 15
+    sim.reset()
+    sim.running = true
+    sim.advance(0.7)
+    const before = structuredClone(sim.current)
+    const { m1, m2, l1, l2 } = sim.params
+    sim.setFriction(key, 100)
+    sim.current.forEach((state, i) => {
+      const [a, b, u, v] = before[i]
+      const coupling = m2 * l1 * l2 * Math.cos(a - b)
+      const p1 = (m1 + m2) * l1 ** 2 * u + coupling * v
+      const p2 = m2 * l2 ** 2 * v + coupling * u
+      near(state[0], a)
+      near(state[1], b)
+      assert.ok(energy(state, sim.params) <= energy(before[i], sim.params))
+      if (key === 'pivotFriction') {
+        near(state[2], 0)
+        near(m2 * l2 ** 2 * state[3], p2)
+      } else {
+        near(state[2], state[3])
+        const inertia = (m1 + m2) * l1 ** 2 + m2 * l2 ** 2 + 2 * coupling
+        near(inertia * state[2], p1 + p2)
+      }
+    })
+    sim.advance(1)
+    sim.current.forEach(([a, b], i) => {
+      if (key === 'pivotFriction') near(a, before[i][0])
+      else near(b - a, before[i][1] - before[i][0])
+    })
+    const locked = structuredClone(sim.current)
+    sim.setFriction(key, 99)
+    assert.deepEqual(sim.current, locked)
+    sim.reset()
+    assert.deepEqual(sim.current[0], [...START, 0, 0])
+  }
+})
+
+test('il doppio blocco esclude il tempo fermo e rispetta la pausa e il ripristino', () => {
+  const sim = experiment(0, 0)
+  sim.running = true
+  sim.advanceTo(0)
+  sim.advanceTo(500)
+  sim.setFriction('jointFriction', 100)
+  sim.setFriction('pivotFriction', 100)
+  assert.ok(!sim.running)
+  assert.deepEqual(sim.current[0].slice(2), [0, 0])
+  const frozen = structuredClone([sim.current, sim.trails])
+  sim.advanceTo(4500)
+  sim.setFriction('pivotFriction', 30)
+  assert.ok(sim.running)
+  assert.deepEqual([sim.current, sim.trails], frozen)
+  sim.advanceTo(5000)
+  sim.advanceTo(5100)
+  near(sim.time, 0.6)
+  sim.running = false
+  sim.setFriction('pivotFriction', 100)
+  sim.setFriction('jointFriction', 60)
+  assert.ok(!sim.running)
+  sim.running = true
+  sim.setFriction('jointFriction', 100)
+  sim.reset()
+  sim.setFriction('jointFriction', 0)
+  assert.ok(!sim.running)
+})
+
+test('Live conserva le prese consentite e le impostazioni di Preparazione', () => {
+  const sim = experiment(15, 25)
+  sim.setLive(true)
+  sim.grab(0, { x: 0.5, y: 1 })
+  sim.advance(0.3)
+  sim.setFriction('jointFriction', 55)
+  assert.equal(sim.grip.index, 0)
+  sim.setFriction('pivotFriction', 100)
+  assert.equal(sim.grip, null)
+  sim.grab(1, { x: 0.5, y: 2 })
+  sim.setFriction('jointFriction', 100)
+  assert.equal(sim.grip, null)
+  sim.setLive(false)
+  assert.equal(sim.params.pivotFriction, 15)
+  assert.equal(sim.params.jointFriction, 25)
+})
+
 test('25 combinazioni di attrito, estremi dei parametri e frequenze di disegno', () => {
   const settings = [0, 1, 50, 99, 100]
   for (const pivot of settings) for (const joint of settings) {

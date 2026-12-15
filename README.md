@@ -32,17 +32,17 @@ Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la mas
 
 ## Attrito perni
 
-Regolare **Perno superiore** e **Cerniera centrale**, poi premere **Applica parametri**. L'esperimento riparte in pausa dalla posa iniziale in Preparazione e dalla verticale in Live. **Ripristina** conserva le regolazioni applicate. **Predefiniti** le riporta entrambe a zero.
+I cursori **Perno superiore** e **Cerniera centrale** agiscono subito, anche durante il moto e in Confronta. Tempo, posizione e scia si conservano. Le modifiche agli altri campi restano in attesa di **Applica parametri**. **Ripristina** riporta il pendolo alla posa iniziale con l'attrito scelto. **Predefiniti** riporta entrambi i cursori a zero.
 
 - A **0%** il giunto ruota liberamente.
 - Tra **1% e 99%** il giunto oppone resistenza alla rotazione. La percentuale regola lo smorzamento. Per esempio, 50% non equivale a perdere metà dell'energia a ogni oscillazione.
-- Al **100%** un lucchetto sul disegno indica il blocco del giunto. In Preparazione si può ancora scegliere la posa iniziale. In Confronta ciascun pendolo conserva la propria geometria di partenza per il giunto bloccato.
+- Al **100%** il giunto si blocca nella posa raggiunta e compare un lucchetto. In Preparazione si può ancora scegliere la posa iniziale. In Confronta il vincolo si applica separatamente alla posizione corrente di ciascun pendolo.
 
 | Giunto bloccato | Effetto |
 |---|---|
 | Perno superiore | La massa blu rimane ferma e la massa arancione può oscillare attorno a essa. In Live si può afferrare solo la massa arancione. |
 | Cerniera centrale | Le aste ruotano insieme conservando l'angolo tra loro. In Live si può tirare una qualsiasi delle due masse. |
-| Entrambi | Moto, tempo e scie restano fermi. Per ripartire, ridurre almeno una percentuale e applicare i parametri. |
+| Entrambi | Moto, tempo e scie restano fermi. Se la simulazione era attiva, sbloccando un giunto riprende dalla posa raggiunta, con velocità inizialmente nulle. Se era in pausa, resta in pausa. |
 
 ## Modello e integrazione
 
@@ -63,7 +63,7 @@ In Live il puntatore definisce un bersaglio in metri. Una molla smorzata esercit
 
 Per i giunti mobili, con `p₁` e `p₂` pari alle percentuali divise per 100, i coefficienti viscosi sono `k₁ = 4 (m₁ + m₂) L₁² p₁²` e `k₂ = 4 m₂ L₂² p₂²` in unità SI. Al primo giunto conta la velocità rispetto al supporto, al secondo la velocità relativa tra le aste. Durante il moto libero si ha `dE/dt = −k₁ u² − k₂ (v − u)²`. Se le aste ruotano insieme, la cerniera centrale non dissipa energia.
 
-Con il primo perno bloccato resta un pendolo semplice di lunghezza L₂. Con la cerniera centrale bloccata il sistema ruota con un solo grado di libertà e momento d'inerzia `I = (m₁ + m₂) L₁² + m₂ L₂² + 2 m₂ L₁ L₂ cos(b₀ − a₀)`.
+Con il primo perno bloccato resta un pendolo semplice di lunghezza L₂. Con la cerniera centrale bloccata il sistema ruota con un solo grado di libertà e momento d'inerzia `I = (m₁ + m₂) L₁² + m₂ L₂² + 2 m₂ L₁ L₂ cos(b − a)`. Il blocco istantaneo conserva il momento angolare rispetto al punto attorno al quale il sistema può ancora ruotare. Lo sblocco non restituisce l'energia persa.
 
 `simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
 

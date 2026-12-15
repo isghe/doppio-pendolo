@@ -1,4 +1,4 @@
-import { DEG, STEP, START, DEFAULTS, positions, step } from './physics.js'
+import { DEG, STEP, START, DEFAULTS, lockJoint, positions, step } from './physics.js'
 
 const SAMPLE_STEPS = 4
 const MAX_POINTS = 300
@@ -31,6 +31,25 @@ export class Simulation {
     return this.params.pivotFriction === 100 && this.params.jointFriction === 100
   }
 
+  setFriction(key, value) {
+    if (this.params[key] === value) return
+    const wasLocked = this.locked
+    this.params = { ...this.params, [key]: value }
+    if (value === 100) {
+      this.current = this.current.map(state => lockJoint(state, this.params))
+      this.lockAngles = this.current.map(state => state.slice(0, 2))
+      if (this.grip && !this.canGrab(this.grip.index)) this.release()
+    }
+    if (this.locked) {
+      this.resumeAfterUnlock = this.running
+      this.running = false
+      this.lastUpdate = null
+    } else if (wasLocked) {
+      this.running = this.resumeAfterUnlock
+      this.resumeAfterUnlock = false
+    }
+  }
+
   canGrab(index) {
     if (!this.live || this.locked) return false
     return index === 1 || (index === 0 && this.params.pivotFriction !== 100)
@@ -61,7 +80,8 @@ export class Simulation {
     this.lastUpdate = null
     this.initial = this.live ? [0, 0] : angles.slice(0, 2)
     this.current = this.states(this.initial)
-    this.startAngles = this.current.map(state => state.slice(0, 2))
+    this.lockAngles = this.current.map(state => state.slice(0, 2))
+    this.resumeAfterUnlock = false
     this.trails = this.current.map(() => [])
     this.steps = 0
     this.remainder = 0
@@ -111,9 +131,9 @@ export class Simulation {
       }
       // Due sottopassi per limitare la deriva energetica anche con masse molto diverse.
       this.current = this.current.map((state, index) => {
-        const initial = this.startAngles[index]
-        const mid = step(state, this.params, STEP / 2, this.grip, initial)
-        return step(mid, this.params, STEP / 2, this.grip, initial)
+        const angles = this.lockAngles[index]
+        const mid = step(state, this.params, STEP / 2, this.grip, angles)
+        return step(mid, this.params, STEP / 2, this.grip, angles)
       })
       if (this.steps % SAMPLE_STEPS === 0) {
         this.current.forEach((state, index) => {

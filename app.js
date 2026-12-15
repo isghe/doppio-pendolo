@@ -59,7 +59,7 @@ function tick(timestamp) {
 
 function hintText() {
   if (sim.live) {
-    if (sim.locked) return 'Riduci l’attrito di un perno e applica i parametri'
+    if (sim.locked) return 'Riduci l’attrito di un perno per sbloccarlo'
     if (!sim.canGrab(0)) return 'Trascina la massa arancione e lasciala andare'
     return 'Trascina una massa e lasciala andare'
   }
@@ -128,7 +128,7 @@ function endLive(timestamp) {
 function cancel(timestamp) {
   if (sim.live) return endLive(timestamp)
   if (selected < 0) return
-  sim.running = resumeOnCancel
+  sim.running = resumeOnCancel && !sim.locked
   clearSelection()
   refresh()
 }
@@ -150,6 +150,17 @@ function updateFriction(field) {
   const text = field.value === '100' ? 'Bloccato · 100%' : field.value + '%'
   $('#' + field.id + '-value').value = text
   field.setAttribute('aria-valuetext', text)
+}
+
+function changeFriction(event) {
+  const field = event.currentTarget
+  sim.advanceTo(event.timeStamp)
+  sim.setFriction(field.id, field.valueAsNumber)
+  if (sim.live && ((gesture && !sim.canGrab(gesture.hit)) || (heldKeys.size && !sim.grip))) {
+    clearSelection()
+  }
+  updateFriction(field)
+  refresh()
 }
 
 function showParams() {
@@ -325,20 +336,16 @@ function defaults(example) {
 }
 
 for (const field of fields) {
-  field.oninput = field.type === 'range' ? () => updateFriction(field) : () => error(field, '')
+  field.oninput = field.type === 'range' ? changeFriction : () => error(field, '')
 }
 $('form').onsubmit = event => {
   event.preventDefault()
-  const params = {}
+  const params = { ...sim.params }
   let delta = sim.delta
   let invalid
   for (const field of fields) {
     if (field.id === 'delta' && !sim.compare) continue
-    if (field.type === 'range') {
-      if (!field.reportValidity()) return
-      params[field.id] = field.valueAsNumber
-      continue
-    }
+    if (field.type === 'range') continue
     const raw = field.value.trim().replace(',', '.')
     const value = Number(raw)
     const min = Number(field.dataset.min)

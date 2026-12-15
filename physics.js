@@ -20,6 +20,19 @@ export function project(angles, index, center, point) {
   return result
 }
 
+// Il blocco istantaneo conserva la quantità di moto generalizzata del grado
+// di libertà rimasto: la seconda asta oppure l'intero pendolo rigido.
+export function lockJoint([a, b, u, v], { m1, m2, l1, l2, pivotFriction, jointFriction }) {
+  if (pivotFriction === 100 && jointFriction === 100) return [a, b, 0, 0]
+  const i1 = (m1 + m2) * l1 ** 2
+  const i2 = m2 * l2 ** 2
+  const coupling = m2 * l1 * l2 * Math.cos(a - b)
+  if (pivotFriction === 100) return [a, b, 0, v + coupling * u / i2]
+  const momentum = (i1 + coupling) * u + (i2 + coupling) * v
+  const omega = momentum / (i1 + i2 + 2 * coupling)
+  return [a, b, omega, omega]
+}
+
 // La presa agisce sul centro della massa. Il limite è sul modulo, non sulle componenti.
 export function gripForce(state, params, grip) {
   const [a, b, u, v] = state
