@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULTS, START, STEP, energy, positions, step } from '../physics.js'
+import { DEFAULTS, DEG, START, STEP, adhesion, energy, positions, step } from '../physics.js'
 import { Simulation } from '../simulation.js'
 
 function near(actual, expected, tolerance = 1e-12) {
@@ -239,7 +239,296 @@ test('Live conserva le prese consentite e le impostazioni di Preparazione', () =
   assert.equal(sim.params.jointFriction, 25)
 })
 
-test('25 combinazioni di attrito, estremi dei parametri e frequenze di disegno', () => {
+test('attrito secco a 50%, soglia inclusa nei due versi e reazioni accoppiate', () => {
+  const p = experiment(100, 50, { jointDryFriction: 50 }).params
+  for (const sign of [-1, 1]) {
+    for (const b of [sign * DEG, sign * Math.asin(0.24525 / p.g)]) {
+      assert.deepEqual(adhesion([0, b, 0, 0], p), [null, b])
+    }
+    assert.deepEqual(adhesion([0, sign * 2 * DEG, 0, 0], p), [null, null])
+    const grip = { index: 1, target: { x: sign * 0.24525 / 200, y: 2 } }
+    assert.deepEqual(adhesion([0, 0, 0, 0], p, grip), [null, 0])
+    grip.target.x *= 1.00001
+    assert.deepEqual(adhesion([0, 0, 0, 0], p, grip), [null, null])
+  }
+  const both = { ...p, pivotFriction: 50, pivotDryFriction: 50 }
+  assert.deepEqual(adhesion([DEG, DEG, 0, 0], both), [DEG, 0])
+  // La cerniera cede. Con la seconda asta libera di accelerare basta
+  // una reazione nulla al perno superiore se le aste sono ortogonali
+  // e la cerniera è priva di attrito.
+  assert.deepEqual(adhesion([0, Math.PI / 2, 0, 0], both), [0, null])
+  assert.deepEqual(adhesion([0, Math.PI / 2, 0, 0], { ...both, jointFriction: 0, jointDryFriction: 0 }), [0, null])
+  assert.deepEqual(adhesion([0, DEG, 1, 1], { ...p, pivotFriction: 0 }), [null, DEG])
+})
+
+test('blocco equivalente con entrambi i tipi di attrito e compatibilità con i parametri viscosi', () => {
+  for (const pivot of [0, 100]) for (const joint of [0, 100]) {
+    const p = experiment(pivot, joint).params
+    const state = [...START, 0, 0]
+    const dry = experiment(0, 0, { pivotDryFriction: pivot, jointDryFriction: joint }).params
+    assert.deepEqual(step(state, dry), step(state, p))
+  }
+  const { pivotDryFriction, jointDryFriction, ...old } = experiment(30, 80).params
+  assert.equal(pivotDryFriction, 0)
+  assert.equal(jointDryFriction, 0)
+  const state = [...START, 1, -2]
+  assert.deepEqual(step(state, old), step(state, { ...old, pivotDryFriction, jointDryFriction }))
+})
+
+test('potenza dei quattro cursori indipendenti, anche con il solo attrito secco', () => {
+  const state = [0.3, -0.5, 1.5, -2]
+  const [, , u, v] = state
+  for (const pivot of [0, 27]) for (const joint of [0, 48]) {
+    for (const pivotDry of [0, 61]) for (const jointDry of [0, 89]) {
+      const p = experiment(pivot, joint, {
+        pivotDryFriction: pivotDry, jointDryFriction: jointDry
+      }).params
+      const h = 1e-6
+      const change = energy(step(state, p, h), p) - energy(step(state, p, -h), p)
+      const viscous = 8 * (pivot / 100) ** 2 * u ** 2 + 4 * (joint / 100) ** 2 * (v - u) ** 2
+      const dry = 0.08 * p.g * (3 * (pivotDry / 100) ** 2 * Math.abs(u) +
+        (jointDry / 100) ** 2 * Math.abs(v - u))
+      near(change / (2 * h), -viscous - dry, 1e-7)
+    }
+  }
+})
+
+test('la soglia di distacco dipende soltanto dal cursore secco del giunto', () => {
+  const sim = experiment(0, 0, { pivotDryFriction: 100, jointDryFriction: 50 })
+  sim.reset([0, DEG])
+  sim.running = true
+  for (const viscous of [0, 99, 22]) {
+    sim.setFriction('jointFriction', viscous)
+    sim.advance(0.1)
+    assert.ok(sim.atRest)
+    assert.deepEqual(sim.current[0], [0, DEG, 0, 0])
+  }
+  sim.setFriction('jointDryFriction', 25)
+  sim.advance(STEP)
+  assert.ok(sim.current[0][3] < 0)
+  assert.equal(sim.params.jointFriction, 22)
+})
+
+test('due cursori al massimo sullo stesso perno mantengono un unico blocco', () => {
+  const sim = experiment(20, 35)
+  sim.setLive(true)
+  sim.grab(0, { x: 0.3, y: 1 })
+  sim.advance(0.1)
+  sim.setFriction('pivotDryFriction', 100)
+  assert.equal(sim.grip, null)
+  assert.ok(!sim.canGrab(0) && sim.canGrab(1))
+  const [a] = sim.current[0]
+  sim.setFriction('pivotFriction', 100)
+  sim.setFriction('pivotDryFriction', 42)
+  sim.advance(0.1)
+  assert.equal(sim.current[0][0], a)
+  sim.setFriction('jointDryFriction', 100)
+  assert.ok(sim.locked && !sim.running)
+  sim.setFriction('jointFriction', 100)
+  sim.setFriction('jointFriction', 35)
+  assert.ok(sim.locked && !sim.running)
+  sim.setFriction('pivotFriction', 20)
+  assert.ok(sim.running && sim.canGrab(0))
+  assert.equal(sim.params.pivotDryFriction, 42)
+  const bend = sim.current[0][1] - a
+  sim.advance(0.1)
+  near(sim.current[0][1] - sim.current[0][0], bend)
+})
+
+test('Confronta separa le aderenze a 1,43° e 1,44° e conserva la pausa', () => {
+  const sim = experiment(100, 50, { jointDryFriction: 50 })
+  sim.compare = true
+  sim.reset([0, 1.43 * DEG])
+  const [a, b] = structuredClone(sim.current)
+  near(sim.params.g * Math.sin(a[1]), 0.24481, 5e-6)
+  near(sim.params.g * Math.sin(b[1]), 0.24653, 5e-6)
+  assert.ok(!sim.atRest)
+  sim.running = true
+  sim.advance(0.2)
+  assert.deepEqual(sim.current[0], a)
+  assert.ok(sim.current[1][1] < b[1])
+  sim.advance(5)
+  assert.ok(sim.atRest)
+  assert.notEqual(sim.stickAngles[0][1], sim.stickAngles[1][1])
+  sim.running = false
+  const before = structuredClone([sim.current, sim.trails, sim.time])
+  sim.setFriction('jointDryFriction', 0)
+  sim.advance(1)
+  assert.deepEqual([sim.current, sim.trails, sim.time], before)
+  sim.running = true
+  sim.advance(STEP)
+  assert.ok(sim.current.every(s => s[3] < 0))
+  sim.reset()
+  sim.advance(1)
+  assert.deepEqual(sim.current, [a, b])
+})
+
+test('un errore su B lascia A e B allo stesso passo, incluse aderenze e scie', () => {
+  const sim = experiment(100, 0, { jointDryFriction: 50 })
+  sim.compare = true
+  sim.reset([0, 2 * DEG])
+  sim.running = true
+  sim.advance(3.5 * STEP)
+  // A sta per aderire al quarto passo, che produrrebbe anche un campione di scia.
+  sim.current[0] = [0, 0, 0, 1e-5]
+  const before = structuredClone(sim)
+  const second = sim.lockAngles[1]
+  sim.lockAngles[1] = {
+    get 0() { throw new Error('Errore di prova su B') }
+  }
+  assert.throws(() => sim.advance(STEP), /Errore di prova su B/)
+  sim.lockAngles[1] = second
+  assert.deepEqual(structuredClone(sim), before)
+  sim.advance(STEP)
+  assert.equal(sim.steps, 4)
+  assert.notEqual(sim.stickAngles[0][1], null)
+  assert.ok(sim.trails.every(trail => trail.length === 1))
+})
+
+test('arresto senza vibrazioni, quiete per altri 60 s e ripartenza a 0%', () => {
+  const sim = experiment(100, 50, { jointDryFriction: 50 })
+  sim.reset([0, 10 * DEG])
+  sim.running = true
+  let reversals = 0, sign = -1
+  for (let i = 0; i < 3 / STEP; i++) {
+    sim.advance(STEP)
+    const v = sim.current[0][3]
+    if (v && Math.sign(v) !== sign) {
+      sign *= -1
+      reversals++
+    }
+  }
+  assert.equal(reversals, 1)
+  assert.ok(sim.atRest && sim.running && !sim.locked)
+  const stopped = structuredClone(sim.current)
+  assert.ok(Math.abs(sim.params.g * Math.sin(stopped[0][1])) <= 0.24525)
+  sim.advance(60)
+  assert.deepEqual(sim.current, stopped)
+  assert.equal(sim.time, 63)
+  assert.equal(sim.trails[0].length, 300)
+  sim.setFriction('jointDryFriction', 0)
+  sim.advance(STEP)
+  assert.ok(sim.current[0][3] < 0)
+})
+
+test('due arresti simultanei nel sottopasso conservano la posa raggiunta', () => {
+  const p = experiment(50, 50, { pivotDryFriction: 50, jointDryFriction: 50 }).params
+  // Alla verticale la sola coppia secca dà u′ = −0,981 e v′ = 1,1772.
+  // Con queste velocità i due arresti distano meno di 10⁻¹² s.
+  const t = 1e-7
+  const state = [0, 0, 0.981 * t, -1.1772 * t]
+  const mid = step(state, p, t / 2)
+  assert.ok(mid[2] > 0 && mid[3] < 0)
+  const end = step(state, p, STEP / 2)
+  assert.deepEqual(end.slice(2), [0, 0])
+  near(end[0], state[2] * t / 2, 1e-20)
+  near(end[1], state[3] * t / 2, 1e-20)
+  assert.deepEqual(step(end, p, STEP / 2), end)
+})
+
+test('distacco per accoppiamento e arresto convergono dimezzando il sottopasso', () => {
+  function event(p, state, h, reached) {
+    for (let i = 0; i < 3 / h; i++) {
+      const next = step(state, p, h)
+      if (reached(next)) {
+        let low = 0, high = h
+        while (high - low > 1e-11) {
+          const mid = (low + high) / 2
+          if (reached(step(state, p, mid))) high = mid
+          else low = mid
+        }
+        return { time: i * h + high, next }
+      }
+      state = next
+    }
+    assert.fail('Evento atteso entro 3 s')
+  }
+  for (const h of [STEP / 2, STEP / 4]) {
+    const fall = experiment(50, 0, { pivotDryFriction: 50 }).params
+    const release = event(fall, [0, Math.PI / 2, 0, 0], h, s => s[2] !== 0)
+    near(release.time, 0.07140778918, 1e-10)
+    assert.ok(release.next[0] > 0)
+    const fixed = experiment(100, 50, { jointDryFriction: 50 }).params
+    const stop = event(fixed, [0, 10 * DEG, 0, 0], h, s => s[3] === 0)
+    near(stop.time, 2.03389637554, 1e-10)
+    near(stop.next[1], 0.01175363936, 1e-11)
+  }
+})
+
+test('potenza viscosa e secca, anche in rotazione solidale e con presa Live', () => {
+  const p = experiment(50, 50, { pivotDryFriction: 50, jointDryFriction: 50 }).params
+  for (const [state, grip] of [
+    [[0.3, -0.5, 1.5, -2], null], [[-0.04, 0, 0.1, 0.1], null],
+    [[0, 0, 1, -1.5], { index: 1, target: { x: 0.02, y: 2 } }]
+  ]) {
+    const [, , u, v] = state
+    const h = 1e-6
+    const change = energy(step(state, p, h, grip), p) - energy(step(state, p, -h, grip), p)
+    const loss = 2 * u ** 2 + (v - u) ** 2 + 0.8 * (0.73575 * Math.abs(u) + 0.24525 * Math.abs(v - u))
+    const workRate = grip ? (200 * 0.02 - 24 * (u + v)) * (u + v) : 0
+    near(change / (2 * h), workRate - loss, 1e-7)
+  }
+  const hinge = { ...p, pivotFriction: 0, pivotDryFriction: 0 }
+  let s = [0, DEG, 0.1, 0.1]
+  for (let i = 0; i < 240; i++) {
+    s = step(s, hinge, STEP / 2)
+    near(s[1] - s[0], DEG)
+    assert.equal(s[2], s[3])
+  }
+  assert.ok(s[0] > 0)
+})
+
+test('Live conserva la presa sotto soglia e distingue 0,20 N da 0,30 N', () => {
+  for (const sign of [-1, 1]) {
+    const sim = experiment(100, 50, { jointDryFriction: 50 })
+    sim.setLive(true)
+    sim.grab(1, { x: sign * 0.001, y: 2 })
+    sim.advance(1)
+    assert.ok(sim.atRest && sim.grip)
+    assert.deepEqual(sim.current[0], [0, 0, 0, 0])
+    sim.moveTarget({ x: sign * 0.0015, y: 2 })
+    sim.advance(STEP)
+    assert.ok(!sim.atRest && sim.grip)
+    assert.ok(sim.current[0][3] * sign > 0)
+    sim.setFriction('jointFriction', 100)
+    assert.equal(sim.grip, null)
+    sim.setFriction('jointDryFriction', 0)
+    sim.setFriction('jointFriction', 99)
+    assert.ok(sim.running)
+    sim.setLive(false)
+    assert.equal(sim.params.jointDryFriction, 50)
+    assert.equal(sim.params.jointFriction, 50)
+  }
+})
+
+test('arrivo in quiete e ripartenza in Live agli estremi dei parametri', () => {
+  for (const m1 of [0.5, 2]) for (const m2 of [0.5, 2]) {
+    for (const l1 of [0.75, 1.5]) for (const l2 of [0.75, 1.5]) {
+      for (const g of [1, 12]) {
+        const sim = experiment(50, 50, { m1, m2, l1, l2, g, pivotDryFriction: 50, jointDryFriction: 50 })
+        sim.running = true
+        let prev = energy(sim.current[0], sim.params)
+        for (let i = 0; i < 30 / STEP && !sim.atRest; i++) {
+          sim.advance(STEP)
+          const e = energy(sim.current[0], sim.params)
+          assert.ok(e <= prev + 1e-10)
+          prev = e
+        }
+        assert.ok(sim.atRest)
+        sim.setLive(true)
+        sim.setFriction('jointFriction', 99)
+        sim.setFriction('pivotFriction', 99)
+        sim.setFriction('pivotDryFriction', 99)
+        sim.setFriction('jointDryFriction', 99)
+        sim.grab(1, { x: 1, y: l1 + l2 })
+        sim.advance(0.1)
+        assert.ok(sim.current[0][0] > 0 && sim.current[0][1] > 0)
+      }
+    }
+  }
+})
+
+function checkFrictionSettings(combined) {
   const settings = [0, 1, 50, 99, 100]
   for (const pivot of settings) for (const joint of settings) {
     for (const m1 of [0.5, 2]) for (const m2 of [0.5, 2]) {
@@ -247,7 +536,9 @@ test('25 combinazioni di attrito, estremi dei parametri e frequenze di disegno',
         for (const g of [1, 12]) {
           let reference
           for (const hz of [30, 60, 120]) {
-            const sim = experiment(pivot, joint, { m1, m2, l1, l2, g })
+            const sim = experiment(pivot, joint, {
+              m1, m2, l1, l2, g, pivotDryFriction: combined ? pivot : 0, jointDryFriction: combined ? joint : 0
+            })
             sim.running = true
             for (let i = 0; i < hz; i++) sim.advance(1 / hz)
             const state = sim.current[0]
@@ -262,4 +553,9 @@ test('25 combinazioni di attrito, estremi dei parametri e frequenze di disegno',
       }
     }
   }
-})
+}
+
+test('25 combinazioni di attrito, estremi dei parametri e frequenze di disegno',
+  () => checkFrictionSettings(false))
+test('25 combinazioni con attrito secco, estremi dei parametri e frequenze di disegno',
+  () => checkFrictionSettings(true))

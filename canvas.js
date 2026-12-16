@@ -131,7 +131,7 @@ export class View {
       ctx.setLineDash([])
       for (const p of bodies[1]) circle(p, r * 0.8, color.surface, color.accent, 3)
     }
-    if (sim.params.pivotFriction === 100) {
+    if (sim.pivotLocked) {
       const radius = Math.max(10, r * 0.76)
       circle(pivot, radius, color['locked-pivot'], color.surface, 2)
       lock(pivot, radius)
@@ -161,7 +161,7 @@ export class View {
       circle(p, r + 2, color.surface)
       ctx.restore()
       circle(p, r, hue)
-      if (index === 0 && sim.params.jointFriction === 100) lock(p, r)
+      if (index === 0 && sim.jointLocked) lock(p, r)
       else circle(p, r * 0.26, color.marker)
     }
 

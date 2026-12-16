@@ -52,7 +52,11 @@ header .wrap { height: 76px }
 h1 { font-size: 23px; letter-spacing: -.8px; gap: 12px }
 h2 { font-size: 19px; letter-spacing: -.45px }
 h3 { font-size: 15px; font-weight: 650 }
-#help { color: var(--muted); padding: 0 9px }
+header a {
+  color: var(--accent); font-size: 14px; font-weight: 600; padding: 11px 6px;
+  text-decoration: none; text-underline-offset: 3px;
+}
+header a:hover, header a:focus-visible { text-decoration: underline }
 header .tools::before { content: ""; height: 22px; width: 1px; background: var(--border); order: 1 }
 #theme { order: 2 }
 
@@ -60,7 +64,7 @@ main.wrap {
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(322px, 26vw, 364px);
   gap: 24px; margin-block: clamp(20px, 4vh, 44px); align-items: start;
 }
-article, aside, dialog {
+article, aside {
   background: var(--surface); color: var(--ink); border: 1px solid var(--border);
   border-radius: 18px; box-shadow: var(--shadow);
 }
@@ -103,6 +107,7 @@ span.timer { border-left: 1px solid var(--border); padding-left: 12px; margin-le
   flex: none; width: 5em; text-align: right; white-space: nowrap;
   font-variant-numeric: tabular-nums; color: var(--ink);
 }
+#simulation-error { padding: 8px 14px; color: var(--error); font-size: 14px; text-align: center }
 .transport { padding: 20px 24px; border-top: 1px solid var(--border) }
 .buttons { gap: 12px }
 .primary { color: white; background: #245ce7 }
@@ -140,15 +145,24 @@ input { font-size: 15px; width: 100%; height: 100%; color: var(--ink); padding: 
 .input input:focus { outline: none }
 .friction h3 { margin-bottom: 8px; justify-content: space-between }
 .friction h3 span { color: var(--muted); font-size: 12px; font-weight: 500 }
+.friction h4 { font-size: 13px; margin: 0 0 2px }
+.friction h4 span + span { font-size: 12px; color: var(--accent) }
+.friction [role="group"] + [role="group"] { margin-top: 8px }
+.sliders {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) 40px;
+  column-gap: 9px; align-items: center;
+}
 .friction output {
-  width: 112px; text-align: right; white-space: nowrap; font-size: 13px;
+  text-align: right; white-space: nowrap; font-size: 13px;
   font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600;
 }
-.friction input {
-  display: block; height: 24px; margin: 0; padding: 0; accent-color: var(--blue);
+.friction input[type="range"] {
+  display: block; height: 28px; margin: 0; padding: 0; accent-color: var(--blue);
   cursor: pointer; touch-action: pan-y;
 }
-.friction input + .row { margin-top: 6px }
+.friction input[type="range"]:focus-visible {
+  outline-width: 2px; outline-offset: 0; border-radius: 6px;
+}
 button:disabled { cursor: not-allowed; opacity: .6; transform: none }
 #play:disabled { background: var(--muted); color: var(--surface) }
 .angle:disabled:hover { outline: none }
@@ -158,20 +172,22 @@ small { color: var(--error); font-size: 12px }
 #compare { margin-top: 10px; color: var(--ink); background: transparent; border: 1px solid var(--border) }
 #compare[aria-pressed=true] { color: var(--accent); border-color: var(--accent) }
 #apply:hover, #compare:hover { box-shadow: inset 0 0 0 1px var(--accent) }
-dialog { width: min(92vw, 520px); padding: 24px }
-dialog::backdrop { background: #0f1d395c }
-dialog h3 { margin-top: 18px }
-dialog p { color: var(--muted); margin: 6px 0 }
-dialog .primary { margin-top: 18px }
 
-@media (max-height: 800px) and (min-width: 901px) {
+@media (max-height: 1064px) and (min-width: 901px) {
   header .wrap { height: 64px }
-  main.wrap { margin-block: 16px }
-  section, .mass:first-of-type { margin-top: 10px; padding-top: 10px }
+  main.wrap { margin-block: clamp(10px, 10vh - 70px, 34px) }
+  section, .mass:first-of-type {
+    margin-top: clamp(8px, 6vh - 40px, 19px);
+    padding-top: clamp(8px, 6vh - 40px, 19px);
+  }
   .pair { margin-top: 6px }
-  .friction h3, .friction input + .row { margin-block: 3px }
+  .environment { display: flex; gap: 14px }
+  .environment > * { flex: 1; min-width: 0 }
+  #difference { margin-top: 0 }
+  .friction h3 { margin-block: 3px }
+  .friction input[type="range"] { height: 24px }
   #apply { margin-top: 10px }
-  aside { padding-block: 14px 18px }
+  aside { padding-block: clamp(10px, 8vh - 54px, 22px) }
   .transport { padding-block: 15px }
 }
 @media (max-width: 1050px) {
@@ -189,7 +205,7 @@ dialog .primary { margin-top: 18px }
   h1 { font-size: 19px; gap: 8px }
   h1 img { width: 31px; height: 31px }
   .tools { gap: 3px }
-  #help svg { display: none }
+  header a { font-size: 13px }
   aside { padding: 16px 18px }
 }
 @media (max-width: 740px) {
@@ -212,9 +228,12 @@ dialog .primary { margin-top: 18px }
   .switch { padding: 6px; font-size: 13px; gap: 6px }
   .hint { bottom: 12px }
 }
+@media (max-width: 400px) {
+  header a { max-width: 6em; padding: 4px 0; text-align: center; text-wrap: balance }
+}
 @media (max-width: 365px) {
-  #help { font-size: 0; gap: 0 }
-  #help svg { display: block }
+  h1 { font-size: 17px; gap: 6px }
+  h1 img { width: 26px; height: 26px }
   .timer svg, #play svg { display: none }
   .wrap { width: 98% }
 }

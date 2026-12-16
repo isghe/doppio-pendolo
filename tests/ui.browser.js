@@ -79,6 +79,118 @@ for (const engine of [chromium, firefox]) {
       return page
     }
 
+    test('i pannelli entrano nella finestra da 1366×768 a 1920×1080 nei tre modi', async t => {
+      const page = await openPage(t)
+      const sizes = [[1366, 768], [1366, 800], [1366, 801], [1440, 900], [1920, 1080]]
+      for (const mode of ['#prepare', '#compare', '#live']) {
+        await page.click(mode)
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height })
+          const used = await page.evaluate(() => document.documentElement.scrollHeight)
+          assert.ok(used <= height, mode + ' a ' + width + '×' + height + ' richiede ' + used + ' px')
+        }
+      }
+    })
+
+    test('Istruzioni e codice punta al README in una nuova scheda anche a 320 px', async t => {
+      const page = await openPage(t, 320)
+      const link = page.locator('header').getByRole('link', { name: /Istruzioni e codice/ })
+      assert.match(await link.innerText(), /Istruzioni\s+e\s+codice/)
+      assert.equal(await link.getAttribute('href'), 'https://github.com/isghe/doppio-pendolo#readme')
+      assert.equal(await link.getAttribute('target'), '_blank')
+      assert.match(await link.getAttribute('rel'), /\bnoopener\b/)
+      assert.equal(await page.locator('dialog').count(), 0)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await link.click({ trial: true })
+    })
+
+    test('il confronto a 10° del README si prepara con le frecce', async t => {
+      const page = await openPage(t)
+      await page.click('#defaults')
+      const first = page.locator('.m1 .angle')
+      const second = page.locator('.m2 .angle')
+      for (let i = 0; i < 11; i++) await first.press('Shift+ArrowLeft')
+      for (let i = 0; i < 2; i++) await second.press('Shift+ArrowRight')
+      await page.click('#compare')
+      assert.equal(await page.textContent('#angle1'), '10°')
+      assert.equal(await page.textContent('#angle2'), '10°')
+      assert.equal(await page.inputValue('#delta'), '0,01')
+    })
+
+    test('un errore alla prima presa Live permette di riprovare senza Riprendi', async t => {
+      const page = await openPage(t)
+      await page.click('#live')
+      await page.evaluate(async () => {
+        const { Simulation } = await import('./simulation.js')
+        const update = Simulation.prototype.updateAdhesion
+        Simulation.prototype.updateAdhesion = function () {
+          Simulation.prototype.updateAdhesion = update
+          throw new Error('Errore di prova alla prima presa')
+        }
+      })
+      const mass = page.locator('.m2 .angle')
+      await mass.press('ArrowRight')
+      assert.equal(await page.textContent('#status'), 'In attesa')
+      assert.ok(await page.isHidden('#play'))
+      assert.equal(await page.getByRole('alert').innerText(), 'Errore di calcolo. Riprova o premi Ripristina.')
+      await mass.press('ArrowRight')
+      await waitForMotion(page)
+      assert.ok(await page.isHidden('#simulation-error'))
+    })
+
+    test('un errore durante la presa Live mette in pausa, avvisa e consente di riprendere', async t => {
+      const page = await openPage(t)
+      await page.click('#live')
+      await page.focus('.m2 .angle')
+      await page.keyboard.down('ArrowLeft')
+      await waitForMotion(page)
+      await page.evaluate(async () => {
+        const { Simulation } = await import('./simulation.js')
+        const advance = Simulation.prototype.advance
+        Simulation.prototype.advance = function () {
+          Simulation.prototype.advance = advance
+          throw new Error('Errore di prova durante il passo')
+        }
+      })
+      await page.getByRole('alert').waitFor()
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      assert.equal(await page.textContent('#play span'), 'Riprendi')
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'false')
+      const stopped = await page.textContent('#time')
+      await page.keyboard.up('ArrowLeft')
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      assert.equal(await page.textContent('#time'), stopped)
+      await page.click('#play')
+      await waitForMotion(page)
+      assert.ok(await page.isHidden('#simulation-error'))
+    })
+
+    test('un errore di aderenza annulla solo la regolazione fallita e permette il ripristino', async t => {
+      const page = await openPage(t)
+      await page.click('#compare')
+      await page.fill('#m1', '1,5')
+      await page.click('#play')
+      await waitForMotion(page)
+      await page.evaluate(async () => {
+        const { Simulation } = await import('./simulation.js')
+        const update = Simulation.prototype.updateAdhesion
+        Simulation.prototype.updateAdhesion = function () {
+          Simulation.prototype.updateAdhesion = update
+          throw new Error('Errore di prova durante la regolazione')
+        }
+      })
+      await page.locator('#pivotDryFriction').press('End')
+      assert.ok(await page.getByRole('alert').isVisible())
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      assert.equal(await page.inputValue('#pivotDryFriction'), '0')
+      assert.ok(await page.isHidden('#pivot-lock'))
+      assert.equal(await page.inputValue('#m1'), '1,5')
+      await page.click('#reset')
+      assert.equal(await page.textContent('#status'), 'Pronto')
+      assert.ok(await page.isHidden('#simulation-error'))
+      assert.equal(await page.textContent('#time'), '0,00 s')
+    })
+
     test('scarti piccoli, ritorno da Live e riapplicazione dei parametri', async t => {
       const page = await openPage(t, 320)
       await page.click('#compare')
@@ -210,6 +322,147 @@ for (const engine of [chromium, firefox]) {
       await page.keyboard.up('ArrowLeft')
       assert.equal(await page.getAttribute('.m1 .angle', 'aria-pressed'), 'false')
       await waitForMotion(page)
+    })
+
+    async function setSlider(page, id, value) {
+      await page.locator('#' + id).evaluate((field, value) => {
+        field.value = value
+        field.dispatchEvent(new Event('input'))
+      }, value)
+      assert.equal(await page.textContent('#' + id + '-value'), value + '%')
+    }
+
+    async function prepareThreshold(page) {
+      await page.locator('#pivotFriction').press('End')
+      await setSlider(page, 'jointFriction', 50)
+      await setSlider(page, 'jointDryFriction', 50)
+      await page.locator('.m2 .angle').press('Shift+ArrowRight')
+      await page.locator('.m2 .angle').press('ArrowRight')
+      assert.equal(await page.textContent('#angle2'), '1°')
+    }
+
+    test('due cursori per perno, blocchi indipendenti e ritorno da Live', async t => {
+      const page = await openPage(t, 320)
+      const controls = page.locator('.friction')
+      assert.equal(await controls.getByRole('checkbox').count(), 0)
+      const values = () => controls.getByRole('slider').evaluateAll(fields => fields.map(f => f.valueAsNumber))
+      assert.deepEqual(await values(), [0, 0, 0, 0])
+      for (const name of ['Perno superiore', 'Cerniera centrale']) {
+        const group = controls.getByRole('group', { name })
+        await group.getByRole('slider', { name: 'Attrito viscoso' }).press('ArrowRight')
+        await group.getByRole('slider', { name: 'Attrito secco' }).press('End')
+      }
+      assert.deepEqual(await values(), [1, 100, 1, 100])
+      assert.ok(await page.isVisible('#pivot-lock') && await page.isVisible('#joint-lock'))
+      assert.equal(await page.textContent('#status'), 'Perni bloccati')
+      await page.locator('#pivotFriction').press('End')
+      await page.locator('#pivotDryFriction').press('Home')
+      assert.ok(await page.isDisabled('#play'))
+      await setSlider(page, 'pivotFriction', 20)
+      await setSlider(page, 'jointDryFriction', 40)
+      assert.deepEqual(await values(), [20, 0, 1, 40])
+      await page.click('#live')
+      await setSlider(page, 'pivotDryFriction', 100)
+      assert.ok(await page.isDisabled('.m1 .angle'))
+      await page.click('#prepare')
+      assert.deepEqual(await values(), [20, 0, 1, 40])
+      await page.click('#defaults')
+      assert.deepEqual(await values(), [0, 0, 0, 0])
+    })
+
+    test('soglia di distacco a 320 px, A resta a 1° mentre B parte da 2°', async t => {
+      const page = await openPage(t, 320)
+      await prepareThreshold(page)
+      await page.click('#compare')
+      await page.fill('#delta', '+1')
+      await page.click('#apply')
+      const distance = await page.textContent('#distance')
+      await page.click('#play')
+      assert.equal(await page.textContent('#status'), 'In moto')
+      await page.waitForFunction(d => document.querySelector('#distance').textContent !== d, distance)
+      assert.equal(await page.textContent('#angle2'), '1°')
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'In quiete')
+      await waitForMotion(page)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page.click('#reset')
+      assert.equal(await page.inputValue('#jointDryFriction'), '50')
+      await page.locator('#jointDryFriction').press('Home')
+      await page.click('#play')
+      await page.waitForFunction(() => document.querySelector('#angle2').textContent !== '1°')
+    })
+
+    test('il cursore secco agisce subito, rispetta la pausa e conserva i parametri in attesa', async t => {
+      const page = await openPage(t)
+      await prepareThreshold(page)
+      await page.fill('#m1', '1,5')
+      await page.click('#play')
+      assert.equal(await page.textContent('#status'), 'In quiete')
+      await waitForMotion(page)
+      await page.locator('#jointDryFriction').press('Home')
+      assert.equal(await page.textContent('#status'), 'In moto')
+      await page.waitForFunction(() => document.querySelector('#angle2').textContent !== '1°')
+      await setSlider(page, 'jointDryFriction', 50)
+      assert.notEqual(await page.textContent('#time'), '0,00 s')
+      assert.equal(await page.inputValue('#m1'), '1,5')
+      await page.click('#play')
+      const time = await page.textContent('#time')
+      const angle = await page.textContent('#angle2')
+      await page.locator('#jointDryFriction').press('Home')
+      await setSlider(page, 'jointDryFriction', 50)
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      assert.equal(await page.textContent('#time'), time)
+      assert.equal(await page.textContent('#angle2'), angle)
+      await page.click('#live')
+      assert.equal(await page.inputValue('#m1'), '1')
+      await page.locator('#jointDryFriction').press('Home')
+      await page.locator('#jointFriction').press('End')
+      await page.click('#prepare')
+      assert.equal(await page.inputValue('#jointDryFriction'), '50')
+      assert.equal(await page.inputValue('#jointFriction'), '50')
+      await page.click('#defaults')
+      assert.equal(await page.inputValue('#jointDryFriction'), '0')
+      assert.equal(await page.inputValue('#pivotFriction'), '0')
+      assert.equal(await page.inputValue('#jointFriction'), '0')
+    })
+
+    test('Live mantiene la presa in quiete e riparte col mouse e con le frecce', async t => {
+      const page = await openPage(t)
+      await prepareThreshold(page)
+      await page.click('#live')
+      await page.fill('#m2', '2')
+      await page.fill('#g', '12')
+      await page.click('#apply')
+      await page.locator('#jointDryFriction').press('End')
+      await page.locator('#jointDryFriction').press('ArrowLeft')
+      assert.equal(await page.textContent('#jointDryFriction-value'), '99%')
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas')
+        return canvas.height === Math.round(canvas.clientHeight * devicePixelRatio)
+      })
+      const [x, y] = await secondMass(page)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      // La componente verticale attiva la presa. Con questa scala 1 px
+      // di trazione laterale resta sotto la soglia di 2,35 N.
+      await page.mouse.move(x + 1, y - 6)
+      await waitForMotion(page)
+      assert.equal(await page.textContent('#status'), 'In quiete')
+      assert.equal(await page.textContent('#angle2'), '0°')
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'true')
+      await page.mouse.move(x + 30, y - 6)
+      await page.waitForFunction(() => document.querySelector('#angle2').textContent !== '0°')
+      assert.equal(await page.textContent('#angle1'), '0°')
+      await page.mouse.up()
+      await page.click('#reset')
+      await page.focus('.m2 .angle')
+      await page.keyboard.down('ArrowDown')
+      await waitForMotion(page)
+      assert.equal(await page.textContent('#status'), 'In quiete')
+      await page.keyboard.down('ArrowLeft')
+      await page.waitForFunction(() => document.querySelector('#angle2').textContent.startsWith('-'))
+      await page.keyboard.up('ArrowLeft')
+      await page.keyboard.up('ArrowDown')
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'false')
     })
 
     test('attrito immediato, doppio blocco, sblocco e ripristino', async t => {

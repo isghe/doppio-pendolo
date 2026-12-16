@@ -14,9 +14,10 @@ const angleValues = angles.map(button => button.querySelector('span'))
 const hint = $('.hint')
 const time = $('#time')
 const distance = $('#distance')
-const guide = $('dialog')
 const fields = [...document.querySelectorAll('form input')]
-const sliders = document.querySelectorAll('.friction input')
+const sliders = document.querySelectorAll('.friction input[type="range"]')
+const status = $('#status')
+const warning = $('#simulation-error')
 let selected = -1
 let resumeOnCancel = false
 let gesture = null
@@ -32,6 +33,10 @@ function number(value, digits = 2) {
 
 function draw() {
   view.draw(sim, selected, preview, $('#trail').checked)
+  const motion = sim.atRest ? 'In quiete' : 'In moto'
+  const label = sim.locked ? 'Perni bloccati' : sim.running ? motion :
+    started ? 'In pausa' : sim.live ? 'In attesa' : 'Pronto'
+  if (status.textContent !== label) status.textContent = label
   hint.hidden = sim.running || (started && selected < 0) ||
     (!sim.live && view.lowest > view.height - 65)
   time.textContent = sim.time.toFixed(2).replace('.', ',') + ' s'
@@ -45,21 +50,49 @@ function draw() {
     const degrees = Math.atan2(Math.sin(a), Math.cos(a)) / DEG
     span.textContent = number(degrees, sim.running ? 1 : 2) + '°'
   })
-  if (!sim.running) {
+  if (sim.running) {
+    const description = sim.grip ? 'Presa sulla massa ' + (sim.grip.index + 1) : 'Pendolo ' + motion.toLowerCase()
+    const text = description + '. Metti in pausa per leggere gli angoli.'
+    if (canvas.getAttribute('aria-label') !== text) canvas.setAttribute('aria-label', text)
+  } else {
     const readings = angleValues.map((span, i) => 'Massa ' + (i + 1) + ' a ' + span.textContent)
     if (sim.compare) readings.push('Distanza tra le masse terminali ' + distance.textContent)
-    if (sim.params.pivotFriction === 100) readings.push('Perno superiore bloccato')
-    if (sim.params.jointFriction === 100) readings.push('Cerniera centrale bloccata')
+    if (sim.pivotLocked) readings.push('Perno superiore bloccato')
+    if (sim.jointLocked) readings.push('Cerniera centrale bloccata')
     if (!sim.live) readings.push('Usa le frecce sui controlli degli angoli per ruotare le aste')
     else if (!sim.locked) readings.push('Tieni premute le frecce sul controllo della massa mobile per tirarla')
     canvas.setAttribute('aria-label', readings.join('. ') + '.')
   }
 }
 
+// Le regolazioni e il ripristino sostituiscono gli array della simulazione.
+// Conserviamo i riferimenti precedenti se il calcolo dell'aderenza fallisce.
+function calculate(action, { settings = false } = {}) {
+  const previous = settings ? { ...sim } : null
+  try {
+    action()
+    return true
+  } catch (cause) {
+    console.error('Errore di calcolo del pendolo', cause)
+    if (previous) Object.assign(sim, previous)
+    sim.running = false
+    sim.resumeAfterUnlock = false
+    sim.grip = null
+    clearSelection()
+    warning.hidden = false
+    refresh()
+    return false
+  }
+}
+
+function advanceTo(timestamp) {
+  return calculate(() => sim.advanceTo(timestamp))
+}
+
 function tick(timestamp) {
   frame = null
   if (!sim.running || document.hidden) return
-  sim.advanceTo(timestamp)
+  if (!advanceTo(timestamp)) return
   draw()
   frame = requestAnimationFrame(tick)
 }
@@ -76,16 +109,19 @@ function hintText() {
 
 function refresh() {
   const running = sim.running
-  if (running) started = true
+  if (running) {
+    started = true
+    warning.hidden = true
+  }
   const waiting = sim.live && !started
   $('#experiment').classList.toggle('live', sim.live)
   $('#experiment').classList.toggle('running', running)
   $('#prepare').setAttribute('aria-pressed', !sim.live)
   $('#live').setAttribute('aria-pressed', sim.live)
-  $('#status').textContent = sim.locked ? 'Perni bloccati' : running ? 'In moto' :
-    started ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
   $('#play').hidden = waiting
   $('#play').disabled = sim.locked
+  $('#pivot-lock').hidden = !sim.pivotLocked
+  $('#joint-lock').hidden = !sim.jointLocked
   $('#play span').textContent = running ? 'Pausa' : started ? 'Riprendi' : 'Avvia'
   $('#hint').textContent = hintText()
   angles.forEach((button, i) => {
@@ -102,10 +138,6 @@ function refresh() {
   $('#compare span').textContent = sim.compare ? 'Termina confronto' : 'Confronta'
   $('#difference').hidden = !sim.compare
   canvas.style.cursor = sim.grip ? 'grabbing' : running ? 'pointer' : selected < 0 ? 'default' : 'crosshair'
-  if (running) {
-    const description = sim.grip ? 'Presa sulla massa ' + (sim.grip.index + 1) : 'Pendolo in moto'
-    canvas.setAttribute('aria-label', description + '. Metti in pausa per leggere gli angoli.')
-  }
   if (!running || document.hidden) {
     cancelAnimationFrame(frame)
     frame = null
@@ -126,11 +158,11 @@ function clearSelection() {
 }
 
 function endLive(timestamp) {
-  if (!sim.live || (!gesture && !sim.grip)) return
-  sim.advanceTo(timestamp)
-  sim.finishGesture()
+  if (!sim.live || (!gesture && !sim.grip)) return true
+  if (!advanceTo(timestamp) || !calculate(() => sim.finishGesture())) return false
   clearSelection()
   refresh()
+  return true
 }
 
 function cancel(timestamp) {
@@ -148,23 +180,31 @@ function select(index) {
   refresh()
 }
 
-function reset(initial) {
+function reset(initial, changes = {}) {
+  if (!calculate(() => {
+    Object.assign(sim, changes)
+    sim.reset(initial)
+  }, { settings: true })) return false
   clearSelection()
   started = false
-  sim.reset(initial)
+  warning.hidden = true
   refresh()
+  return true
 }
 
 function updateFriction(field) {
-  const text = field.value === '100' ? 'Bloccato · 100%' : field.value + '%'
+  const text = field.value + '%'
   $('#' + field.id + '-value').value = text
-  field.setAttribute('aria-valuetext', text)
+  field.setAttribute('aria-valuetext', field.value === '100' ? '100%, giunto bloccato' : text)
 }
 
 function changeFriction(event) {
   const field = event.currentTarget
-  sim.advanceTo(event.timeStamp)
-  sim.setFriction(field.id, field.valueAsNumber)
+  if (!advanceTo(event.timeStamp) ||
+      !calculate(() => sim.setFriction(field.id, field.valueAsNumber), { settings: true })) {
+    field.value = sim.params[field.id]
+    return
+  }
   if (sim.live && ((gesture && !sim.canGrab(gesture.hit)) || (heldKeys.size && !sim.grip))) {
     clearSelection()
   }
@@ -185,10 +225,10 @@ function showParams() {
 }
 
 function setMode(live) {
-  if (sim.live === live) return
+  if (sim.live === live || !calculate(() => sim.setLive(live), { settings: true })) return
   clearSelection()
   started = false
-  sim.setLive(live)
+  warning.hidden = true
   showParams()
   refresh()
 }
@@ -222,12 +262,11 @@ canvas.addEventListener('pointerdown', event => {
 
 function pull(point, timestamp) {
   const target = view.world({ x: point.x - gesture.dx, y: point.y - gesture.dy })
-  sim.advanceTo(timestamp)
+  if (!advanceTo(timestamp)) return
   if (sim.grip) {
-    sim.moveTarget(target)
+    calculate(() => sim.moveTarget(target))
   } else {
-    sim.grab(gesture.hit, target)
-    sim.advanceTo(timestamp)
+    if (!calculate(() => sim.grab(gesture.hit, target)) || !advanceTo(timestamp)) return
     refresh()
   }
 }
@@ -291,7 +330,7 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 
 function steer(index, event) {
   if (gesture || !sim.canGrab(index)) return
-  sim.advanceTo(event.timeStamp)
+  if (!advanceTo(event.timeStamp)) return
   if (event.type === 'keydown') heldKeys.add(event.key)
   else heldKeys.delete(event.key)
   if (!heldKeys.size) return endLive(event.timeStamp)
@@ -299,8 +338,8 @@ function steer(index, event) {
   const y = Number(heldKeys.has('ArrowDown')) - Number(heldKeys.has('ArrowUp'))
   if (!sim.grip) {
     const p = view.world(view.points[index])
-    sim.grab(index, { x: p.x + 0.05 * x, y: p.y + 0.05 * y })
-    sim.advanceTo(event.timeStamp)
+    if (!calculate(() => sim.grab(index, { x: p.x + 0.05 * x, y: p.y + 0.05 * y }))) return
+    if (!advanceTo(event.timeStamp)) return
     refresh()
   }
   sim.grip.velocity = { x: 1.5 * x, y: 1.5 * y }
@@ -333,8 +372,8 @@ angles.forEach((button, i) => {
 })
 
 $('#play').onclick = event => {
-  if (sim.live) endLive(event.timeStamp)
-  else clearSelection()
+  if (!endLive(event.timeStamp)) return
+  clearSelection()
   sim.running = !sim.running
   refresh()
 }
@@ -342,7 +381,7 @@ $('#reset').onclick = () => reset()
 $('#trail').onchange = draw
 for (const button of document.querySelectorAll('[data-speed]')) {
   button.onclick = event => {
-    sim.advanceTo(event.timeStamp)
+    if (!advanceTo(event.timeStamp)) return
     $('.speeds [aria-pressed=true]').setAttribute('aria-pressed', false)
     button.setAttribute('aria-pressed', true)
     sim.speed = Number(button.dataset.speed)
@@ -352,15 +391,6 @@ for (const button of document.querySelectorAll('[data-speed]')) {
 function error(field, message) {
   field.setAttribute('aria-invalid', Boolean(message))
   $('#' + field.id + '-error').textContent = message
-}
-
-function defaults(example) {
-  if (example) setMode(false)
-  sim.params = DEFAULTS
-  sim.delta = 0.01
-  sim.compare = example
-  showParams()
-  reset(example ? [10 * DEG, 10 * DEG] : START)
 }
 
 for (const slider of sliders) slider.oninput = changeFriction
@@ -390,17 +420,16 @@ $('form').onsubmit = event => {
     } else params[field.id] = value
   }
   if (invalid) return invalid.focus()
-  sim.params = params
-  sim.delta = delta
-  reset()
+  reset(undefined, { params, delta })
 }
 
-$('#defaults').onclick = () => defaults(false)
+$('#defaults').onclick = () => {
+  if (reset(START, { params: DEFAULTS, delta: 0.01, compare: false })) showParams()
+}
 $('#compare').onclick = () => {
-  sim.compare = !sim.compare
+  if (!reset(undefined, { compare: !sim.compare })) return
   $('#delta').value = decimal.format(sim.delta)
   error($('#delta'), '')
-  reset()
 }
 $('#theme').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark')
@@ -416,16 +445,10 @@ function expand() {
 }
 $('#expand').onclick = expand
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || guide.open) return
+  if (event.key !== 'Escape') return
   if (selected >= 0 || gesture || sim.grip) cancel(event.timeStamp)
   else if ($('.large')) expand()
 })
-$('#help').onclick = () => guide.showModal()
-$('#close').onclick = () => guide.close()
-$('#example').onclick = () => {
-  guide.close()
-  defaults(true)
-}
 window.addEventListener('blur', event => endLive(event.timeStamp))
 document.addEventListener('visibilitychange', event => {
   if (document.hidden) endLive(event.timeStamp)
