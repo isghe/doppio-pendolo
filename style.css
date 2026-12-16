@@ -163,6 +163,8 @@ dialog::backdrop { background: #0f1d395c }
 dialog h3 { margin-top: 18px }
 dialog p { color: var(--muted); margin: 6px 0 }
 dialog .primary { margin-top: 18px }
+dialog .source { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--border) }
+dialog .source a { color: var(--accent); text-underline-offset: 3px }
 
 @media (max-height: 800px) and (min-width: 901px) {
   header .wrap { height: 64px }
