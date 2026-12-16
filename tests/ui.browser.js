@@ -79,6 +79,76 @@ for (const engine of [chromium, firefox]) {
       return page
     }
 
+    test('a 1366×768 i pannelli entrano nella finestra e la guida raggruppa le prove', async t => {
+      const page = await openPage(t)
+      for (const mode of ['#prepare', '#compare', '#live']) {
+        await page.click(mode)
+        const height = await page.evaluate(() => document.documentElement.scrollHeight)
+        assert.ok(height <= 768, mode + ' richiede ' + height + ' px')
+      }
+      await page.click('#help')
+      const headings = await page.locator('dialog h3').allTextContents()
+      assert.deepEqual(headings.slice(-3), [
+        'Attrito perni', 'Prova la soglia di distacco', 'Confronta due traiettorie in Preparazione'
+      ])
+      await page.click('#example')
+      assert.equal(await page.textContent('#angle1'), '10°')
+      assert.equal(await page.textContent('#angle2'), '10°')
+    })
+
+    test('un errore durante la presa Live mette in pausa, avvisa e consente di riprendere', async t => {
+      const page = await openPage(t)
+      await page.click('#live')
+      await page.focus('.m2 .angle')
+      await page.keyboard.down('ArrowLeft')
+      await waitForMotion(page)
+      await page.evaluate(async () => {
+        const { Simulation } = await import('./simulation.js')
+        const advance = Simulation.prototype.advance
+        Simulation.prototype.advance = function () {
+          Simulation.prototype.advance = advance
+          throw new Error('Errore di prova durante il passo')
+        }
+      })
+      await page.getByRole('alert').waitFor()
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      assert.equal(await page.textContent('#play span'), 'Riprendi')
+      assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'false')
+      const stopped = await page.textContent('#time')
+      await page.keyboard.up('ArrowLeft')
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      assert.equal(await page.textContent('#time'), stopped)
+      await page.click('#play')
+      await waitForMotion(page)
+      assert.ok(await page.isHidden('#simulation-error'))
+    })
+
+    test('un errore di aderenza annulla solo la regolazione fallita e permette il ripristino', async t => {
+      const page = await openPage(t)
+      await page.click('#compare')
+      await page.fill('#m1', '1,5')
+      await page.click('#play')
+      await waitForMotion(page)
+      await page.evaluate(async () => {
+        const { Simulation } = await import('./simulation.js')
+        const update = Simulation.prototype.updateAdhesion
+        Simulation.prototype.updateAdhesion = function () {
+          Simulation.prototype.updateAdhesion = update
+          throw new Error('Errore di prova durante la regolazione')
+        }
+      })
+      await page.locator('#pivotDryFriction').press('End')
+      assert.ok(await page.getByRole('alert').isVisible())
+      assert.equal(await page.textContent('#status'), 'In pausa')
+      assert.equal(await page.inputValue('#pivotDryFriction'), '0')
+      assert.ok(await page.isHidden('#pivot-lock'))
+      assert.equal(await page.inputValue('#m1'), '1,5')
+      await page.click('#reset')
+      assert.equal(await page.textContent('#status'), 'Pronto')
+      assert.ok(await page.isHidden('#simulation-error'))
+      assert.equal(await page.textContent('#time'), '0,00 s')
+    })
+
     test('scarti piccoli, ritorno da Live e riapplicazione dei parametri', async t => {
       const page = await openPage(t, 320)
       await page.click('#compare')

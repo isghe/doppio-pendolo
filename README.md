@@ -14,6 +14,8 @@ Aprire [il simulatore](http://127.0.0.1:8000/) e scegliere **Preparazione** o **
 
 Durante il moto, un clic o un tocco sul disegno mette in pausa la simulazione, anche in Confronta. **Riprendi** continua dalla posizione raggiunta, con le stesse velocità e scie.
 
+Se il calcolo di un passo fallisce, compare un avviso e la simulazione si mette in pausa all'ultimo passo completato. In Live la presa si sgancia. In Confronta entrambi i pendoli restano allo stesso istante. Premere **Riprendi** per riprovare o **Ripristina** per tornare alla posizione iniziale.
+
 ## Live
 
 Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la massa blu verso destra e trattenerla. La massa arancione oscilla già durante il gesto. Premere **Ripristina** e ripetere tirando la massa arancione per osservare la risposta del primo giunto. Una trazione esattamente verticale dal punto più basso può lasciare il sistema in equilibrio.

@@ -363,6 +363,28 @@ test('Confronta separa le aderenze a 1,43° e 1,44° e conserva la pausa', () =>
   assert.deepEqual(sim.current, [a, b])
 })
 
+test('un errore su B lascia A e B allo stesso passo, incluse aderenze e scie', () => {
+  const sim = experiment(100, 0, { jointDryFriction: 50 })
+  sim.compare = true
+  sim.reset([0, 2 * DEG])
+  sim.running = true
+  sim.advance(3.5 * STEP)
+  // A sta per aderire al quarto passo, che produrrebbe anche un campione di scia.
+  sim.current[0] = [0, 0, 0, 1e-5]
+  const before = structuredClone(sim)
+  const second = sim.lockAngles[1]
+  sim.lockAngles[1] = {
+    get 0() { throw new Error('Errore di prova su B') }
+  }
+  assert.throws(() => sim.advance(STEP), /Errore di prova su B/)
+  sim.lockAngles[1] = second
+  assert.deepEqual(structuredClone(sim), before)
+  sim.advance(STEP)
+  assert.equal(sim.steps, 4)
+  assert.notEqual(sim.stickAngles[0][1], null)
+  assert.ok(sim.trails.every(trail => trail.length === 1))
+})
+
 test('arresto senza vibrazioni, quiete per altri 60 s e ripartenza a 0%', () => {
   const sim = experiment(100, 50, { jointDryFriction: 50 })
   sim.reset([0, 10 * DEG])

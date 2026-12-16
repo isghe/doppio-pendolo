@@ -147,24 +147,27 @@ export class Simulation {
 
   advance(seconds) {
     if (!this.running || this.locked) return
-    this.remainder += seconds * this.speed / STEP
-    const count = Math.floor(this.remainder + 1e-9)
-    this.remainder -= count
+    const total = this.remainder + seconds * this.speed / STEP
+    const count = Math.floor(total + 1e-9)
     for (let i = 0; i < count; i++) {
-      this.steps++
-      if (this.grip?.velocity) {
-        const { target, velocity } = this.grip
-        target.x += velocity.x * STEP
-        target.y += velocity.y * STEP
+      let grip = this.grip
+      if (grip?.velocity) {
+        const { target, velocity } = grip
+        grip = { ...grip, target: { x: target.x + velocity.x * STEP, y: target.y + velocity.y * STEP } }
       }
       // Due sottopassi per limitare la deriva energetica anche con masse molto diverse.
-      this.current = this.current.map((state, index) => {
+      const next = this.current.map((state, index) => {
         const angles = this.lockAngles[index]
-        const mid = integrate(state, this.params, STEP / 2, this.grip, angles, this.stickAngles[index])
-        const end = integrate(mid.state, this.params, STEP / 2, this.grip, angles, mid.angles)
-        this.stickAngles[index] = end.angles
-        return end.state
+        const mid = integrate(state, this.params, STEP / 2, grip, angles, this.stickAngles[index])
+        return integrate(mid.state, this.params, STEP / 2, grip, angles, mid.angles)
       })
+      // Se un sottopasso fallisce, entrambi i pendoli restano all'ultimo passo completo.
+      this.current = next.map(result => result.state)
+      this.stickAngles = next.map(result => result.angles)
+      this.grip = grip
+      this.steps++
+      // Il primo passo ha consumato anche la frazione del fotogramma precedente.
+      if (i === 0) this.remainder = 0
       if (this.steps % SAMPLE_STEPS === 0) {
         this.current.forEach((state, index) => {
           const trail = this.trails[index]
@@ -173,5 +176,6 @@ export class Simulation {
         })
       }
     }
+    this.remainder = total - count
   }
 }

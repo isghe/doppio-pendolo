@@ -18,6 +18,7 @@ const guide = $('dialog')
 const fields = [...document.querySelectorAll('form input')]
 const sliders = document.querySelectorAll('.friction input[type="range"]')
 const status = $('#status')
+const warning = $('#simulation-error')
 let selected = -1
 let resumeOnCancel = false
 let gesture = null
@@ -65,10 +66,34 @@ function draw() {
   }
 }
 
+// Le regolazioni e il ripristino sostituiscono gli array della simulazione.
+// Conserviamo i riferimenti precedenti se il calcolo dell'aderenza fallisce.
+function calculate(action, { settings = false } = {}) {
+  const previous = settings ? { ...sim } : null
+  try {
+    action()
+    return true
+  } catch (cause) {
+    console.error('Errore di calcolo del pendolo', cause)
+    if (previous) Object.assign(sim, previous)
+    sim.running = false
+    sim.resumeAfterUnlock = false
+    sim.grip = null
+    clearSelection()
+    warning.hidden = false
+    refresh()
+    return false
+  }
+}
+
+function advanceTo(timestamp) {
+  return calculate(() => sim.advanceTo(timestamp))
+}
+
 function tick(timestamp) {
   frame = null
   if (!sim.running || document.hidden) return
-  sim.advanceTo(timestamp)
+  if (!advanceTo(timestamp)) return
   draw()
   frame = requestAnimationFrame(tick)
 }
@@ -85,7 +110,10 @@ function hintText() {
 
 function refresh() {
   const running = sim.running
-  if (running) started = true
+  if (running) {
+    started = true
+    warning.hidden = true
+  }
   const waiting = sim.live && !started
   $('#experiment').classList.toggle('live', sim.live)
   $('#experiment').classList.toggle('running', running)
@@ -131,11 +159,11 @@ function clearSelection() {
 }
 
 function endLive(timestamp) {
-  if (!sim.live || (!gesture && !sim.grip)) return
-  sim.advanceTo(timestamp)
-  sim.finishGesture()
+  if (!sim.live || (!gesture && !sim.grip)) return true
+  if (!advanceTo(timestamp) || !calculate(() => sim.finishGesture())) return false
   clearSelection()
   refresh()
+  return true
 }
 
 function cancel(timestamp) {
@@ -153,11 +181,16 @@ function select(index) {
   refresh()
 }
 
-function reset(initial) {
+function reset(initial, changes = {}) {
+  if (!calculate(() => {
+    Object.assign(sim, changes)
+    sim.reset(initial)
+  }, { settings: true })) return false
   clearSelection()
   started = false
-  sim.reset(initial)
+  warning.hidden = true
   refresh()
+  return true
 }
 
 function updateFriction(field) {
@@ -168,8 +201,11 @@ function updateFriction(field) {
 
 function changeFriction(event) {
   const field = event.currentTarget
-  sim.advanceTo(event.timeStamp)
-  sim.setFriction(field.id, field.valueAsNumber)
+  if (!advanceTo(event.timeStamp) ||
+      !calculate(() => sim.setFriction(field.id, field.valueAsNumber), { settings: true })) {
+    field.value = sim.params[field.id]
+    return
+  }
   if (sim.live && ((gesture && !sim.canGrab(gesture.hit)) || (heldKeys.size && !sim.grip))) {
     clearSelection()
   }
@@ -190,12 +226,14 @@ function showParams() {
 }
 
 function setMode(live) {
-  if (sim.live === live) return
+  if (sim.live === live) return true
+  if (!calculate(() => sim.setLive(live), { settings: true })) return false
   clearSelection()
   started = false
-  sim.setLive(live)
+  warning.hidden = true
   showParams()
   refresh()
+  return true
 }
 
 $('#live').onclick = () => setMode(true)
@@ -227,12 +265,11 @@ canvas.addEventListener('pointerdown', event => {
 
 function pull(point, timestamp) {
   const target = view.world({ x: point.x - gesture.dx, y: point.y - gesture.dy })
-  sim.advanceTo(timestamp)
+  if (!advanceTo(timestamp)) return
   if (sim.grip) {
-    sim.moveTarget(target)
+    calculate(() => sim.moveTarget(target))
   } else {
-    sim.grab(gesture.hit, target)
-    sim.advanceTo(timestamp)
+    if (!calculate(() => sim.grab(gesture.hit, target)) || !advanceTo(timestamp)) return
     refresh()
   }
 }
@@ -296,7 +333,7 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 
 function steer(index, event) {
   if (gesture || !sim.canGrab(index)) return
-  sim.advanceTo(event.timeStamp)
+  if (!advanceTo(event.timeStamp)) return
   if (event.type === 'keydown') heldKeys.add(event.key)
   else heldKeys.delete(event.key)
   if (!heldKeys.size) return endLive(event.timeStamp)
@@ -304,8 +341,8 @@ function steer(index, event) {
   const y = Number(heldKeys.has('ArrowDown')) - Number(heldKeys.has('ArrowUp'))
   if (!sim.grip) {
     const p = view.world(view.points[index])
-    sim.grab(index, { x: p.x + 0.05 * x, y: p.y + 0.05 * y })
-    sim.advanceTo(event.timeStamp)
+    if (!calculate(() => sim.grab(index, { x: p.x + 0.05 * x, y: p.y + 0.05 * y }))) return
+    if (!advanceTo(event.timeStamp)) return
     refresh()
   }
   sim.grip.velocity = { x: 1.5 * x, y: 1.5 * y }
@@ -338,8 +375,8 @@ angles.forEach((button, i) => {
 })
 
 $('#play').onclick = event => {
-  if (sim.live) endLive(event.timeStamp)
-  else clearSelection()
+  if (!endLive(event.timeStamp)) return
+  clearSelection()
   sim.running = !sim.running
   refresh()
 }
@@ -347,7 +384,7 @@ $('#reset').onclick = () => reset()
 $('#trail').onchange = draw
 for (const button of document.querySelectorAll('[data-speed]')) {
   button.onclick = event => {
-    sim.advanceTo(event.timeStamp)
+    if (!advanceTo(event.timeStamp)) return
     $('.speeds [aria-pressed=true]').setAttribute('aria-pressed', false)
     button.setAttribute('aria-pressed', true)
     sim.speed = Number(button.dataset.speed)
@@ -360,12 +397,9 @@ function error(field, message) {
 }
 
 function defaults(example) {
-  if (example) setMode(false)
-  sim.params = DEFAULTS
-  sim.delta = 0.01
-  sim.compare = example
-  showParams()
-  reset(example ? [10 * DEG, 10 * DEG] : START)
+  if (example && !setMode(false)) return
+  const initial = example ? [10 * DEG, 10 * DEG] : START
+  if (reset(initial, { params: DEFAULTS, delta: 0.01, compare: example })) showParams()
 }
 
 for (const slider of sliders) slider.oninput = changeFriction
@@ -395,17 +429,14 @@ $('form').onsubmit = event => {
     } else params[field.id] = value
   }
   if (invalid) return invalid.focus()
-  sim.params = params
-  sim.delta = delta
-  reset()
+  reset(undefined, { params, delta })
 }
 
 $('#defaults').onclick = () => defaults(false)
 $('#compare').onclick = () => {
-  sim.compare = !sim.compare
+  if (!reset(undefined, { compare: !sim.compare })) return
   $('#delta').value = decimal.format(sim.delta)
   error($('#delta'), '')
-  reset()
 }
 $('#theme').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark')

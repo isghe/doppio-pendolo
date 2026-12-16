@@ -50,6 +50,7 @@
         </div>
         <div class="hint"><svg aria-hidden="true" viewBox="0 0 24 24" class="hand"><path d="M8 13V4a1.6 1.6 0 0 1 3.2 0v7-3a1.6 1.6 0 0 1 3.2 0v3-2a1.6 1.6 0 0 1 3.2 0v3-1a1.6 1.6 0 0 1 3.2 0v4a7 7 0 0 1-7 7c-3.5 0-5-1.6-7-4l-3.4-4.2C2 12 4 10.5 5.5 11.6l2.5 2"/></svg><span id="hint"></span></div>
       </div>
+      <p id="simulation-error" role="alert" hidden>Errore di calcolo. Simulazione in pausa. Prova a riprendere il moto o premi Ripristina.</p>
       <div class="transport row">
         <div class="buttons">
           <button class="primary" id="play"><svg aria-hidden="true" viewBox="0 0 24 24" class="play"><path fill="currentColor" d="M6 4v16l13-8Z"/></svg><svg aria-hidden="true" viewBox="0 0 24 24" class="pause"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg><span>Avvia</span></button>
@@ -142,13 +143,13 @@
     <p>Con l’attrito secco il giunto può fermarsi anche con l’asta inclinata. In Live una trazione debole può lasciarlo fermo. Continua a tirare per superare la soglia di distacco, anche al 99%. Quando leggi «In quiete» il tempo continua a scorrere e puoi ancora afferrare le masse mobili.</p>
     <p>Al 100% uno qualsiasi dei due cursori blocca il giunto nella posa raggiunta. Per sbloccarlo, porta entrambi i suoi cursori sotto il 100%. Se blocchi entrambi i giunti durante il moto, la simulazione riprende appena ne sblocchi uno.</p>
     <p>Blocca il perno superiore per tenere ferma la massa blu. Blocca la cerniera centrale per far ruotare le aste insieme, mantenendo l'angolo tra loro. In Preparazione puoi sempre scegliere la posa iniziale.</p>
+    <h3>Prova la soglia di distacco</h3>
+    <p>In Preparazione parti dai Predefiniti. Porta l’attrito viscoso del perno superiore al 100% e imposta entrambi i cursori della cerniera al 50%. Su θ₂ premi Maiusc e freccia destra, poi freccia destra per arrivare a 1°.</p>
+    <p>Premi Confronta, imposta lo scarto a +1°, premi Applica parametri e poi Avvia. A resta a 1°, B parte da 2°. Premi Ripristina, porta a 0% solo l’attrito secco della cerniera e avvia di nuovo. Ora partono entrambi.</p>
     <h3>Confronta due traiettorie in Preparazione</h3>
     <p>Confronta aggiunge un secondo pendolo. Con i valori predefiniti la differenza iniziale di appena 0,01° porta le due masse finali a circa 1,9 m di distanza dopo 9 secondi. Prova poi con entrambe le aste a 10° e osserva quanto restano vicine.</p>
     <p>Usa 0° per sovrapporre i due moti. Per separarli scegli uno scarto positivo o negativo di almeno 0,000000001° in valore assoluto.</p>
     <button class="primary" id="example">Prova con 10° e 10°</button>
-    <h3>Prova la soglia di distacco</h3>
-    <p>In Preparazione parti dai Predefiniti. Porta l’attrito viscoso del perno superiore al 100% e imposta entrambi i cursori della cerniera al 50%. Su θ₂ premi Maiusc e freccia destra, poi freccia destra per arrivare a 1°.</p>
-    <p>Premi Confronta, imposta lo scarto a +1°, premi Applica parametri e poi Avvia. A resta a 1°, B parte da 2°. Premi Ripristina, porta a 0% solo l’attrito secco della cerniera e avvia di nuovo. Ora partono entrambi.</p>
     <p class="source"><a href="https://github.com/isghe/doppio-pendolo" target="_blank" rel="noopener noreferrer" aria-label="Codice sorgente su GitHub (si apre in una nuova scheda)">Codice sorgente su GitHub <span aria-hidden="true">↗</span></a></p>
   </dialog>
 </body>

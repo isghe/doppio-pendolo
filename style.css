@@ -103,6 +103,7 @@ span.timer { border-left: 1px solid var(--border); padding-left: 12px; margin-le
   flex: none; width: 5em; text-align: right; white-space: nowrap;
   font-variant-numeric: tabular-nums; color: var(--ink);
 }
+#simulation-error { padding: 8px 14px; color: var(--error); font-size: 14px; text-align: center }
 .transport { padding: 20px 24px; border-top: 1px solid var(--border) }
 .buttons { gap: 12px }
 .primary { color: white; background: #245ce7 }
@@ -177,13 +178,16 @@ dialog .source a { color: var(--accent); text-underline-offset: 3px }
 
 @media (max-height: 800px) and (min-width: 901px) {
   header .wrap { height: 64px }
-  main.wrap { margin-block: 16px }
-  section, .mass:first-of-type { margin-top: 10px; padding-top: 10px }
+  main.wrap { margin-block: 10px }
+  section, .mass:first-of-type { margin-top: 8px; padding-top: 8px }
   .pair { margin-top: 6px }
+  .environment { display: flex; gap: 14px }
+  .environment > * { flex: 1; min-width: 0 }
+  #difference { margin-top: 0 }
   .friction h3 { margin-block: 3px }
   .friction input[type="range"] { height: 24px }
   #apply { margin-top: 10px }
-  aside { padding-block: 14px 18px }
+  aside { padding-block: 10px 12px }
   .transport { padding-block: 15px }
 }
 @media (max-width: 1050px) {
