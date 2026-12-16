@@ -4,6 +4,8 @@ Simulatore interattivo di due masse puntiformi collegate da aste rigide prive di
 
 [![Apri il simulatore del doppio pendolo. Due traiettorie a confronto dopo 13,25 s con uno scarto iniziale di 0,01°.](simulatore.png)](https://isghe.github.io/doppio-pendolo/)
 
+<https://isghe.github.io/doppio-pendolo/>
+
 ## Live
 
 Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la massa blu verso destra e trattenerla. La massa arancione oscilla già durante il gesto. Premere **Ripristina** e ripetere tirando la massa arancione per osservare la risposta del primo giunto. Una trazione esattamente verticale dal punto più basso può lasciare il sistema in equilibrio.
