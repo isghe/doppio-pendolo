@@ -1,4 +1,4 @@
-import { DEG, STEP, START, DEFAULTS, adhesion, integrate, lockJoint, positions } from './physics.js'
+import { DEG, STEP, START, DEFAULTS, adhesion, integrate, jointLocked, lockJoint, pivotLocked, positions } from './physics.js'
 
 const SAMPLE_STEPS = 4
 export const MAX_POINTS = 300
@@ -28,14 +28,21 @@ export class Simulation {
     this.reset()
   }
 
+  get pivotLocked() {
+    return pivotLocked(this.params)
+  }
+
+  get jointLocked() {
+    return jointLocked(this.params)
+  }
+
   get locked() {
-    return this.params.pivotFriction === 100 && this.params.jointFriction === 100
+    return this.pivotLocked && this.jointLocked
   }
 
   get atRest() {
     return !this.locked && this.stickAngles.every(([pivot, bend]) =>
-      (pivot !== null || this.params.pivotFriction === 100) &&
-      (bend !== null || this.params.jointFriction === 100))
+      (pivot !== null || this.pivotLocked) && (bend !== null || this.jointLocked))
   }
 
   updateAdhesion() {
@@ -45,9 +52,11 @@ export class Simulation {
 
   setFriction(key, value) {
     if (this.params[key] === value) return
-    const wasLocked = this.locked
+    const wasPivotLocked = this.pivotLocked
+    const wasJointLocked = this.jointLocked
+    const wasLocked = wasPivotLocked && wasJointLocked
     this.params = { ...this.params, [key]: value }
-    if (value === 100) {
+    if ((!wasPivotLocked && this.pivotLocked) || (!wasJointLocked && this.jointLocked)) {
       this.current = this.current.map(state => lockJoint(state, this.params))
       this.lockAngles = this.current.map(state => state.slice(0, 2))
       if (this.grip && !this.canGrab(this.grip.index)) this.grip = null
@@ -65,7 +74,7 @@ export class Simulation {
 
   canGrab(index) {
     if (!this.live || this.locked) return false
-    return index === 1 || (index === 0 && this.params.pivotFriction !== 100)
+    return index === 1 || (index === 0 && !this.pivotLocked)
   }
 
   grab(index, target) {

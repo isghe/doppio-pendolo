@@ -2,7 +2,7 @@ export const STEP = 1 / 240
 export const DEG = Math.PI / 180
 export const DEFAULTS = Object.freeze({
   m1: 1, m2: 1, l1: 1, l2: 1, g: 9.81, pivotFriction: 0, jointFriction: 0,
-  dryFriction: false
+  pivotDryFriction: 0, jointDryFriction: 0
 })
 export const START = Object.freeze([120 * DEG, -10 * DEG])
 
@@ -21,10 +21,18 @@ export function project(angles, index, center, point) {
   return result
 }
 
+export function pivotLocked(params) {
+  return params.pivotFriction === 100 || params.pivotDryFriction === 100
+}
+
+export function jointLocked(params) {
+  return params.jointFriction === 100 || params.jointDryFriction === 100
+}
+
 // Il blocco istantaneo conserva la quantità di moto generalizzata del grado
 // di libertà rimasto: la seconda asta oppure l'intero pendolo rigido.
 export function lockJoint(state, params) {
-  return projectVelocity(state, params, params.pivotFriction === 100, params.jointFriction === 100)
+  return projectVelocity(state, params, pivotLocked(params), jointLocked(params))
 }
 
 function projectVelocity([a, b, u, v], { m1, m2, l1, l2 }, pivot, joint) {
@@ -74,14 +82,14 @@ function rate(state, params, grip) {
   const [, , u, v] = state
   const { m2, l1, l2, pivotFriction = 0, jointFriction = 0 } = params
   let { f, q, c, r, mass } = loads(state, params, grip)
-  if (pivotFriction || jointFriction) {
+  if (pivotFriction || jointFriction || pivotLocked(params) || jointLocked(params)) {
     const k1 = 4 * mass * l1 ** 2 * (pivotFriction / 100) ** 2
     const k2 = 4 * m2 * l2 ** 2 * (jointFriction / 100) ** 2
-    if (pivotFriction === 100) {
+    if (pivotLocked(params)) {
       // Solo la seconda asta può ruotare attorno alla prima massa.
       return [0, v, 0, (q - k2 * v / (m2 * l2)) / l2]
     }
-    if (jointFriction === 100) {
+    if (jointLocked(params)) {
       // Le aste formano un corpo rigido, anche se non sono allineate.
       const inertia = mass * l1 ** 2 + m2 * l2 ** 2 + 2 * m2 * l1 * l2 * c
       const alpha = (mass * l1 * f + m2 * l2 * q - k1 * u) / inertia
@@ -100,18 +108,20 @@ const TORQUE_EPS = 1e-12 // N·m
 const DYNAMIC_RATIO = 0.8
 
 function dryModel(params) {
-  const { dryFriction, m1, m2, l1, l2, g, pivotFriction = 0, jointFriction = 0 } = params
-  const active = p => p > 0 && p < 100
-  if (!dryFriction || !(active(pivotFriction) || active(jointFriction))) return null
-  const p1 = (pivotFriction / 100) ** 2
-  const p2 = (jointFriction / 100) ** 2
+  const { m1, m2, l1, l2, g, pivotFriction = 0, jointFriction = 0,
+    pivotDryFriction = 0, jointDryFriction = 0 } = params
+  const fixedPivot = pivotLocked(params)
+  const fixedJoint = jointLocked(params)
+  if ((fixedPivot || !pivotDryFriction) && (fixedJoint || !jointDryFriction)) return null
   const i1 = (m1 + m2) * l1 ** 2
   const i2 = m2 * l2 ** 2
   const limits = [
-    pivotFriction === 100 ? Infinity : 0.10 * p1 * g * ((m1 + m2) * l1 + m2 * l2),
-    jointFriction === 100 ? Infinity : 0.10 * p2 * g * m2 * l2
+    fixedPivot ? Infinity : 0.10 * (pivotDryFriction / 100) ** 2 * g * ((m1 + m2) * l1 + m2 * l2),
+    fixedJoint ? Infinity : 0.10 * (jointDryFriction / 100) ** 2 * g * m2 * l2
   ]
-  return { params, limits, i1, i2, k1: 4 * i1 * p1, k2: 4 * i2 * p2 }
+  const k1 = 4 * i1 * (pivotFriction / 100) ** 2
+  const k2 = 4 * i2 * (jointFriction / 100) ** 2
+  return { params, limits, i1, i2, k1, k2 }
 }
 
 // Nelle coordinate dei giunti (a, b − a) ogni coppia agisce su una sola
@@ -267,12 +277,12 @@ function dryStep(state, h, model, grip, initial, previous, depth = 0) {
 // Gli angoli di aderenza restituiti (a, b − a) valgono solo per il pendolo
 // integrato. I blocchi meccanici restano riferiti alla posa di blocco initial.
 export function integrate(state, params, h = STEP, grip = null, initial = state, previous = [null, null]) {
-  const pivotLocked = params.pivotFriction === 100
-  const jointLocked = params.jointFriction === 100
-  if (pivotLocked && jointLocked) return { state: [initial[0], initial[1], 0, 0], angles: [null, null] }
-  if (pivotLocked) state = [initial[0], state[1], 0, state[3]]
+  const fixedPivot = pivotLocked(params)
+  const fixedJoint = jointLocked(params)
+  if (fixedPivot && fixedJoint) return { state: [initial[0], initial[1], 0, 0], angles: [null, null] }
+  if (fixedPivot) state = [initial[0], state[1], 0, state[3]]
   const bend = initial[1] - initial[0]
-  if (jointLocked) state = [state[0], state[0] + bend, state[2], state[2]]
+  if (fixedJoint) state = [state[0], state[0] + bend, state[2], state[2]]
   const model = dryModel(params)
   if (model) {
     model.splits = 0
@@ -280,7 +290,7 @@ export function integrate(state, params, h = STEP, grip = null, initial = state,
   }
   // Le derivate ridotte mantengono il vincolo anche negli stadi intermedi.
   const next = rk4(state, h, s => rate(s, params, grip))
-  if (jointLocked) next[1] = next[0] + bend
+  if (fixedJoint) next[1] = next[0] + bend
   return { state: next, angles: [null, null] }
 }
 

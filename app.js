@@ -17,7 +17,6 @@ const distance = $('#distance')
 const guide = $('dialog')
 const fields = [...document.querySelectorAll('form input')]
 const sliders = document.querySelectorAll('.friction input[type="range"]')
-const dryFriction = $('#dryFriction')
 const status = $('#status')
 let selected = -1
 let resumeOnCancel = false
@@ -58,8 +57,8 @@ function draw() {
   } else {
     const readings = angleValues.map((span, i) => 'Massa ' + (i + 1) + ' a ' + span.textContent)
     if (sim.compare) readings.push('Distanza tra le masse terminali ' + distance.textContent)
-    if (sim.params.pivotFriction === 100) readings.push('Perno superiore bloccato')
-    if (sim.params.jointFriction === 100) readings.push('Cerniera centrale bloccata')
+    if (sim.pivotLocked) readings.push('Perno superiore bloccato')
+    if (sim.jointLocked) readings.push('Cerniera centrale bloccata')
     if (!sim.live) readings.push('Usa le frecce sui controlli degli angoli per ruotare le aste')
     else if (!sim.locked) readings.push('Tieni premute le frecce sul controllo della massa mobile per tirarla')
     canvas.setAttribute('aria-label', readings.join('. ') + '.')
@@ -94,6 +93,8 @@ function refresh() {
   $('#live').setAttribute('aria-pressed', sim.live)
   $('#play').hidden = waiting
   $('#play').disabled = sim.locked
+  $('#pivot-lock').hidden = !sim.pivotLocked
+  $('#joint-lock').hidden = !sim.jointLocked
   $('#play span').textContent = running ? 'Pausa' : started ? 'Riprendi' : 'Avvia'
   $('#hint').textContent = hintText()
   angles.forEach((button, i) => {
@@ -160,24 +161,23 @@ function reset(initial) {
 }
 
 function updateFriction(field) {
-  const text = field.value === '100' ? 'Bloccato · 100%' : field.value + '%'
+  const text = field.value + '%'
   $('#' + field.id + '-value').value = text
-  field.setAttribute('aria-valuetext', text)
+  field.setAttribute('aria-valuetext', field.value === '100' ? '100%, giunto bloccato' : text)
 }
 
 function changeFriction(event) {
   const field = event.currentTarget
   sim.advanceTo(event.timeStamp)
-  sim.setFriction(field.id, field === dryFriction ? field.checked : field.valueAsNumber)
+  sim.setFriction(field.id, field.valueAsNumber)
   if (sim.live && ((gesture && !sim.canGrab(gesture.hit)) || (heldKeys.size && !sim.grip))) {
     clearSelection()
   }
-  if (field !== dryFriction) updateFriction(field)
+  updateFriction(field)
   refresh()
 }
 
 function showParams() {
-  dryFriction.checked = Boolean(sim.params.dryFriction)
   for (const field of fields) {
     const value = field.id === 'delta' ? sim.delta : sim.params[field.id]
     field.value = decimal.format(value)
@@ -369,7 +369,6 @@ function defaults(example) {
 }
 
 for (const slider of sliders) slider.oninput = changeFriction
-dryFriction.oninput = changeFriction
 for (const field of fields) field.oninput = () => error(field, '')
 $('form').onsubmit = event => {
   event.preventDefault()
