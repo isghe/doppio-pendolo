@@ -1,4 +1,4 @@
-import { DEG, STEP, START, DEFAULTS, lockJoint, positions, step } from './physics.js'
+import { DEG, STEP, START, DEFAULTS, adhesion, integrate, lockJoint, positions } from './physics.js'
 
 const SAMPLE_STEPS = 4
 export const MAX_POINTS = 300
@@ -32,6 +32,17 @@ export class Simulation {
     return this.params.pivotFriction === 100 && this.params.jointFriction === 100
   }
 
+  get atRest() {
+    return !this.locked && this.stickAngles.every(([pivot, bend]) =>
+      (pivot !== null || this.params.pivotFriction === 100) &&
+      (bend !== null || this.params.jointFriction === 100))
+  }
+
+  updateAdhesion() {
+    this.stickAngles = this.current.map((state, i) =>
+      adhesion(state, this.params, this.grip, this.stickAngles[i]))
+  }
+
   setFriction(key, value) {
     if (this.params[key] === value) return
     const wasLocked = this.locked
@@ -39,13 +50,14 @@ export class Simulation {
     if (value === 100) {
       this.current = this.current.map(state => lockJoint(state, this.params))
       this.lockAngles = this.current.map(state => state.slice(0, 2))
-      if (this.grip && !this.canGrab(this.grip.index)) this.release()
+      if (this.grip && !this.canGrab(this.grip.index)) this.grip = null
     }
-    if (this.locked) {
+    this.updateAdhesion()
+    if (this.locked && !wasLocked) {
       this.resumeAfterUnlock = this.running
       this.running = false
       this.lastUpdate = null
-    } else if (wasLocked) {
+    } else if (wasLocked && !this.locked) {
       this.running = this.resumeAfterUnlock
       this.resumeAfterUnlock = false
     }
@@ -59,15 +71,19 @@ export class Simulation {
   grab(index, target) {
     if (!this.canGrab(index)) return
     this.grip = { index, target, start: this.steps }
+    this.updateAdhesion()
     this.running = true
   }
 
   moveTarget(target) {
-    if (this.grip) this.grip.target = target
+    if (!this.grip) return
+    this.grip.target = target
+    this.updateAdhesion()
   }
 
   release() {
     this.grip = null
+    this.updateAdhesion()
   }
 
   states([a, b]) {
@@ -77,11 +93,12 @@ export class Simulation {
   }
 
   reset(angles = this.initial) {
-    this.release()
+    this.grip = null
     this.lastUpdate = null
     this.initial = this.live ? [0, 0] : angles.slice(0, 2)
     this.current = this.states(this.initial)
     this.lockAngles = this.current.map(state => state.slice(0, 2))
+    this.stickAngles = this.current.map(state => adhesion(state, this.params))
     this.resumeAfterUnlock = false
     this.trails = this.current.map(() => [])
     this.steps = 0
@@ -134,8 +151,10 @@ export class Simulation {
       // Due sottopassi per limitare la deriva energetica anche con masse molto diverse.
       this.current = this.current.map((state, index) => {
         const angles = this.lockAngles[index]
-        const mid = step(state, this.params, STEP / 2, this.grip, angles)
-        return step(mid, this.params, STEP / 2, this.grip, angles)
+        const mid = integrate(state, this.params, STEP / 2, this.grip, angles, this.stickAngles[index])
+        const end = integrate(mid.state, this.params, STEP / 2, this.grip, angles, mid.angles)
+        this.stickAngles[index] = end.angles
+        return end.state
       })
       if (this.steps % SAMPLE_STEPS === 0) {
         this.current.forEach((state, index) => {

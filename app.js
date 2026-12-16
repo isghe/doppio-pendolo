@@ -16,7 +16,9 @@ const time = $('#time')
 const distance = $('#distance')
 const guide = $('dialog')
 const fields = [...document.querySelectorAll('form input')]
-const sliders = document.querySelectorAll('.friction input')
+const sliders = document.querySelectorAll('.friction input[type="range"]')
+const dryFriction = $('#dryFriction')
+const status = $('#status')
 let selected = -1
 let resumeOnCancel = false
 let gesture = null
@@ -32,6 +34,10 @@ function number(value, digits = 2) {
 
 function draw() {
   view.draw(sim, selected, preview, $('#trail').checked)
+  const motion = sim.atRest ? 'In quiete' : 'In moto'
+  const label = sim.locked ? 'Perni bloccati' : sim.running ? motion :
+    started ? 'In pausa' : sim.live ? 'In attesa' : 'Pronto'
+  if (status.textContent !== label) status.textContent = label
   hint.hidden = sim.running || (started && selected < 0) ||
     (!sim.live && view.lowest > view.height - 65)
   time.textContent = sim.time.toFixed(2).replace('.', ',') + ' s'
@@ -45,7 +51,11 @@ function draw() {
     const degrees = Math.atan2(Math.sin(a), Math.cos(a)) / DEG
     span.textContent = number(degrees, sim.running ? 1 : 2) + '°'
   })
-  if (!sim.running) {
+  if (sim.running) {
+    const description = sim.grip ? 'Presa sulla massa ' + (sim.grip.index + 1) : 'Pendolo ' + motion.toLowerCase()
+    const text = description + '. Metti in pausa per leggere gli angoli.'
+    if (canvas.getAttribute('aria-label') !== text) canvas.setAttribute('aria-label', text)
+  } else {
     const readings = angleValues.map((span, i) => 'Massa ' + (i + 1) + ' a ' + span.textContent)
     if (sim.compare) readings.push('Distanza tra le masse terminali ' + distance.textContent)
     if (sim.params.pivotFriction === 100) readings.push('Perno superiore bloccato')
@@ -82,8 +92,6 @@ function refresh() {
   $('#experiment').classList.toggle('running', running)
   $('#prepare').setAttribute('aria-pressed', !sim.live)
   $('#live').setAttribute('aria-pressed', sim.live)
-  $('#status').textContent = sim.locked ? 'Perni bloccati' : running ? 'In moto' :
-    started ? 'In pausa' : waiting ? 'In attesa' : 'Pronto'
   $('#play').hidden = waiting
   $('#play').disabled = sim.locked
   $('#play span').textContent = running ? 'Pausa' : started ? 'Riprendi' : 'Avvia'
@@ -102,10 +110,6 @@ function refresh() {
   $('#compare span').textContent = sim.compare ? 'Termina confronto' : 'Confronta'
   $('#difference').hidden = !sim.compare
   canvas.style.cursor = sim.grip ? 'grabbing' : running ? 'pointer' : selected < 0 ? 'default' : 'crosshair'
-  if (running) {
-    const description = sim.grip ? 'Presa sulla massa ' + (sim.grip.index + 1) : 'Pendolo in moto'
-    canvas.setAttribute('aria-label', description + '. Metti in pausa per leggere gli angoli.')
-  }
   if (!running || document.hidden) {
     cancelAnimationFrame(frame)
     frame = null
@@ -164,15 +168,16 @@ function updateFriction(field) {
 function changeFriction(event) {
   const field = event.currentTarget
   sim.advanceTo(event.timeStamp)
-  sim.setFriction(field.id, field.valueAsNumber)
+  sim.setFriction(field.id, field === dryFriction ? field.checked : field.valueAsNumber)
   if (sim.live && ((gesture && !sim.canGrab(gesture.hit)) || (heldKeys.size && !sim.grip))) {
     clearSelection()
   }
-  updateFriction(field)
+  if (field !== dryFriction) updateFriction(field)
   refresh()
 }
 
 function showParams() {
+  dryFriction.checked = Boolean(sim.params.dryFriction)
   for (const field of fields) {
     const value = field.id === 'delta' ? sim.delta : sim.params[field.id]
     field.value = decimal.format(value)
@@ -364,6 +369,7 @@ function defaults(example) {
 }
 
 for (const slider of sliders) slider.oninput = changeFriction
+dryFriction.oninput = changeFriction
 for (const field of fields) field.oninput = () => error(field, '')
 $('form').onsubmit = event => {
   event.preventDefault()

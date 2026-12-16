@@ -144,11 +144,19 @@ input { font-size: 15px; width: 100%; height: 100%; color: var(--ink); padding: 
   width: 112px; text-align: right; white-space: nowrap; font-size: 13px;
   font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600;
 }
-.friction input {
+.friction input[type="range"] {
   display: block; height: 24px; margin: 0; padding: 0; accent-color: var(--blue);
   cursor: pointer; touch-action: pan-y;
 }
-.friction input + .row { margin-top: 6px }
+.friction input[type="range"] + .row { margin-top: 6px }
+.friction .dry {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 4px;
+  cursor: pointer; color: var(--ink);
+}
+.dry input {
+  flex: 0 0 16px; width: 16px; height: 16px; padding: 0; margin: 0;
+  accent-color: var(--blue); cursor: pointer;
+}
 button:disabled { cursor: not-allowed; opacity: .6; transform: none }
 #play:disabled { background: var(--muted); color: var(--surface) }
 .angle:disabled:hover { outline: none }
@@ -171,7 +179,7 @@ dialog .source a { color: var(--accent); text-underline-offset: 3px }
   main.wrap { margin-block: 16px }
   section, .mass:first-of-type { margin-top: 10px; padding-top: 10px }
   .pair { margin-top: 6px }
-  .friction h3, .friction input + .row { margin-block: 3px }
+  .friction h3, .friction input[type="range"] + .row { margin-block: 3px }
   #apply { margin-top: 10px }
   aside { padding-block: 14px 18px }
   .transport { padding-block: 15px }
