@@ -4,20 +4,6 @@ Simulatore interattivo di due masse puntiformi collegate da aste rigide prive di
 
 [![Apri il simulatore del doppio pendolo. Due traiettorie a confronto dopo 13,25 s con uno scarto iniziale di 0,01°.](simulatore.png)](https://isghe.github.io/doppio-pendolo/)
 
-## Avvio locale
-
-Dalla cartella che contiene `index.html`, con Python 3 disponibile, eseguire
-
-```sh
-python -m http.server 8000 --bind 127.0.0.1
-```
-
-Aprire [il simulatore](http://127.0.0.1:8000/) e scegliere **Preparazione** o **Live**. Il browser carica i moduli JavaScript via HTTP. Non occorrono installazione di pacchetti o compilazione.
-
-Durante il moto, un clic o un tocco sul disegno mette in pausa la simulazione, anche in Confronta. **Riprendi** continua dalla posizione raggiunta, con le stesse velocità e scie.
-
-Se il calcolo di un passo fallisce, compare un avviso e la simulazione si mette in pausa all'ultimo passo completato. In Live la presa si sgancia. In Confronta entrambi i pendoli restano allo stesso istante. Premere **Riprendi** per riprovare o **Ripristina** per tornare alla posizione iniziale.
-
 ## Live
 
 Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la massa blu verso destra e trattenerla. La massa arancione oscilla già durante il gesto. Premere **Ripristina** e ripetere tirando la massa arancione per osservare la risposta del primo giunto. Una trazione esattamente verticale dal punto più basso può lasciare il sistema in equilibrio.
@@ -37,6 +23,12 @@ Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la mas
 - Per confrontare due piccole oscillazioni, premere **Predefiniti** e tenere premuto Maiusc. Su θ₁ premere 11 volte la freccia sinistra e su θ₂ due volte la freccia destra. Entrambi gli angoli indicano 10°. Premere **Confronta** e poi **Avvia**. Con lo stesso scarto di 0,01°, dopo 9 s la separazione resta inferiore a 1 mm.
 - Impostare lo scarto a zero e premere **Applica parametri** per sovrapporre esattamente i due moti.
 - Lo scarto può essere zero oppure avere un valore assoluto compreso tra 0,000000001° e 180°, estremi inclusi. Uno scarto troppo piccolo viene segnalato senza modificare l'esperimento. Il campo e la legenda conservano le cifre quando si riapre il confronto o si torna da Live. Una distanza positiva che arrotondata apparirebbe nulla viene indicata con `<0,01 mm`.
+
+## Pausa e ripresa
+
+Durante il moto, un clic o un tocco sul disegno mette in pausa la simulazione, anche in Confronta. **Riprendi** continua dalla posizione raggiunta, con le stesse velocità e scie.
+
+Se il calcolo di un passo fallisce, compare un avviso e la simulazione si mette in pausa all'ultimo passo completato. In Live la presa si sgancia. In Confronta entrambi i pendoli restano allo stesso istante. Premere **Riprendi** per riprovare o **Ripristina** per tornare alla posizione iniziale.
 
 ## Attrito perni
 
@@ -108,6 +100,16 @@ Con il primo perno bloccato resta un pendolo semplice di lunghezza L₂. Con la 
 Se il browser o il computer si sospende, al ritorno il simulatore recupera al massimo 250 ms per aggiornamento e scarta il ritardo restante. La soglia si applica ai fotogrammi e agli eventi dell'interfaccia, prima del fattore di velocità. Le chiamate dirette a `advance` integrano sempre l'intero intervallo richiesto.
 
 Si possono scegliere masse da 0,5 a 2 kg, lunghezze da 0,75 a 1,5 m e gravità da 1 a 12 m/s². La verifica numerica dell'energia riguarda i primi 10 s con gli angoli dell'esperimento di riferimento. Nel regime caotico anche piccoli errori di integrazione possono amplificarsi nel tempo.
+
+## Avvio locale
+
+Dalla cartella che contiene `index.html`, con Python 3 disponibile, eseguire
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Aprire [il simulatore](http://127.0.0.1:8000/) e scegliere **Preparazione** o **Live**. Il browser carica i moduli JavaScript via HTTP. Non occorrono installazione di pacchetti o compilazione.
 
 ## Test e distribuzione
 
