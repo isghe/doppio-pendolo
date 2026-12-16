@@ -79,21 +79,63 @@ for (const engine of [chromium, firefox]) {
       return page
     }
 
-    test('a 1366×768 i pannelli entrano nella finestra e la guida raggruppa le prove', async t => {
+    test('i pannelli entrano nella finestra da 1366×768 a 1920×1080 nei tre modi', async t => {
       const page = await openPage(t)
+      const sizes = [[1366, 768], [1366, 800], [1366, 801], [1440, 900], [1920, 1080]]
       for (const mode of ['#prepare', '#compare', '#live']) {
         await page.click(mode)
-        const height = await page.evaluate(() => document.documentElement.scrollHeight)
-        assert.ok(height <= 768, mode + ' richiede ' + height + ' px')
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height })
+          const used = await page.evaluate(() => document.documentElement.scrollHeight)
+          assert.ok(used <= height, mode + ' a ' + width + '×' + height + ' richiede ' + used + ' px')
+        }
       }
-      await page.click('#help')
-      const headings = await page.locator('dialog h3').allTextContents()
-      assert.deepEqual(headings.slice(-3), [
-        'Attrito perni', 'Prova la soglia di distacco', 'Confronta due traiettorie in Preparazione'
-      ])
-      await page.click('#example')
+    })
+
+    test('Istruzioni e codice punta al README in una nuova scheda anche a 320 px', async t => {
+      const page = await openPage(t, 320)
+      const link = page.locator('header').getByRole('link', { name: /Istruzioni e codice/ })
+      assert.match(await link.innerText(), /Istruzioni\s+e\s+codice/)
+      assert.equal(await link.getAttribute('href'), 'https://github.com/isghe/doppio-pendolo#readme')
+      assert.equal(await link.getAttribute('target'), '_blank')
+      assert.match(await link.getAttribute('rel'), /\bnoopener\b/)
+      assert.equal(await page.locator('dialog').count(), 0)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await link.click({ trial: true })
+    })
+
+    test('il confronto a 10° del README si prepara con le frecce', async t => {
+      const page = await openPage(t)
+      await page.click('#defaults')
+      const first = page.locator('.m1 .angle')
+      const second = page.locator('.m2 .angle')
+      for (let i = 0; i < 11; i++) await first.press('Shift+ArrowLeft')
+      for (let i = 0; i < 2; i++) await second.press('Shift+ArrowRight')
+      await page.click('#compare')
       assert.equal(await page.textContent('#angle1'), '10°')
       assert.equal(await page.textContent('#angle2'), '10°')
+      assert.equal(await page.inputValue('#delta'), '0,01')
+    })
+
+    test('un errore alla prima presa Live permette di riprovare senza Riprendi', async t => {
+      const page = await openPage(t)
+      await page.click('#live')
+      await page.evaluate(async () => {
+        const { Simulation } = await import('./simulation.js')
+        const update = Simulation.prototype.updateAdhesion
+        Simulation.prototype.updateAdhesion = function () {
+          Simulation.prototype.updateAdhesion = update
+          throw new Error('Errore di prova alla prima presa')
+        }
+      })
+      const mass = page.locator('.m2 .angle')
+      await mass.press('ArrowRight')
+      assert.equal(await page.textContent('#status'), 'In attesa')
+      assert.ok(await page.isHidden('#play'))
+      assert.equal(await page.getByRole('alert').innerText(), 'Errore di calcolo. Riprova o premi Ripristina.')
+      await mass.press('ArrowRight')
+      await waitForMotion(page)
+      assert.ok(await page.isHidden('#simulation-error'))
     })
 
     test('un errore durante la presa Live mette in pausa, avvisa e consente di riprendere', async t => {
@@ -328,7 +370,7 @@ for (const engine of [chromium, firefox]) {
       assert.deepEqual(await values(), [0, 0, 0, 0])
     })
 
-    test('soglia della guida a 320 px, A resta a 1° mentre B parte da 2°', async t => {
+    test('soglia di distacco a 320 px, A resta a 1° mentre B parte da 2°', async t => {
       const page = await openPage(t, 320)
       await prepareThreshold(page)
       await page.click('#compare')

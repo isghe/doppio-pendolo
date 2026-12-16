@@ -14,7 +14,6 @@ const angleValues = angles.map(button => button.querySelector('span'))
 const hint = $('.hint')
 const time = $('#time')
 const distance = $('#distance')
-const guide = $('dialog')
 const fields = [...document.querySelectorAll('form input')]
 const sliders = document.querySelectorAll('.friction input[type="range"]')
 const status = $('#status')
@@ -226,14 +225,12 @@ function showParams() {
 }
 
 function setMode(live) {
-  if (sim.live === live) return true
-  if (!calculate(() => sim.setLive(live), { settings: true })) return false
+  if (sim.live === live || !calculate(() => sim.setLive(live), { settings: true })) return
   clearSelection()
   started = false
   warning.hidden = true
   showParams()
   refresh()
-  return true
 }
 
 $('#live').onclick = () => setMode(true)
@@ -396,12 +393,6 @@ function error(field, message) {
   $('#' + field.id + '-error').textContent = message
 }
 
-function defaults(example) {
-  if (example && !setMode(false)) return
-  const initial = example ? [10 * DEG, 10 * DEG] : START
-  if (reset(initial, { params: DEFAULTS, delta: 0.01, compare: example })) showParams()
-}
-
 for (const slider of sliders) slider.oninput = changeFriction
 for (const field of fields) field.oninput = () => error(field, '')
 $('form').onsubmit = event => {
@@ -432,7 +423,9 @@ $('form').onsubmit = event => {
   reset(undefined, { params, delta })
 }
 
-$('#defaults').onclick = () => defaults(false)
+$('#defaults').onclick = () => {
+  if (reset(START, { params: DEFAULTS, delta: 0.01, compare: false })) showParams()
+}
 $('#compare').onclick = () => {
   if (!reset(undefined, { compare: !sim.compare })) return
   $('#delta').value = decimal.format(sim.delta)
@@ -452,16 +445,10 @@ function expand() {
 }
 $('#expand').onclick = expand
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || guide.open) return
+  if (event.key !== 'Escape') return
   if (selected >= 0 || gesture || sim.grip) cancel(event.timeStamp)
   else if ($('.large')) expand()
 })
-$('#help').onclick = () => guide.showModal()
-$('#close').onclick = () => guide.close()
-$('#example').onclick = () => {
-  guide.close()
-  defaults(true)
-}
 window.addEventListener('blur', event => endLive(event.timeStamp))
 document.addEventListener('visibilitychange', event => {
   if (document.hidden) endLive(event.timeStamp)

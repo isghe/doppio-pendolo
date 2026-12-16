@@ -2,6 +2,8 @@
 
 Simulatore interattivo di due masse puntiformi collegate da aste rigide prive di massa. Il supporto è fisso, la gravità è uniforme e l'attrito è regolabile separatamente per ciascun giunto.
 
+[![Apri il simulatore del doppio pendolo. Due traiettorie a confronto dopo 13,25 s con uno scarto iniziale di 0,01°.](simulatore.png)](https://isghe.github.io/doppio-pendolo/)
+
 ## Avvio locale
 
 Dalla cartella che contiene `index.html`, con Python 3 disponibile, eseguire
@@ -28,11 +30,12 @@ Il pendolo attende con entrambe le masse ferme sotto il perno. Trascinare la mas
 
 ## Preparazione
 
-- Trascinare una massa con il mouse o il dito, oppure fare un primo tocco sulla massa e un secondo nella direzione voluta. Il cerchio tratteggiato indica il vincolo imposto dall'asta. Spostando la massa blu si conserva l'inclinazione assoluta della seconda asta.
+- Trascinare una massa con il mouse o il dito, oppure fare un primo tocco sulla massa e un secondo nella direzione voluta. Il cerchio tratteggiato indica il vincolo imposto dall'asta. La massa blu ruota attorno al perno e porta con sé quella arancione conservando l'inclinazione assoluta della seconda asta. La massa arancione ruota attorno a quella blu.
 - Per usare la tastiera, raggiungere θ₁ o θ₂ con Tab e premere le frecce. Ogni pressione varia l'angolo di 1°, oppure di 10° con Maiusc. Esc annulla una selezione o un trascinamento in corso.
-- Il rilascio dopo uno spostamento definisce una nuova posizione iniziale con velocità nulle. **Ripristina** recupera questa posizione anche dopo una simulazione. **Predefiniti** ripristina la configurazione originale.
+- Il rilascio dopo uno spostamento definisce una nuova posizione iniziale con velocità nulle. Per cambiare masse, lunghezze o gravità premere **Applica parametri**. Premere **Avvia** per partire da fermo. **Ripristina** recupera questa posizione anche dopo una simulazione. **Predefiniti** ripristina la configurazione originale.
 - Premere **Confronta** e poi **Avvia**. Con i valori predefiniti A parte da 120° e −10°, B da 120° e −9,99°. La distanza tra le masse terminali passa da circa 0,17 mm a 0,61 m dopo 8 s e a 1,90 m dopo 9 s. La distanza può anche diminuire.
-- Impostare lo scarto a zero e premere **Applica parametri** per sovrapporre esattamente i due moti. Nella guida si può provare anche il caso con entrambi gli angoli a 10°. A parità di scarto di 0,01°, dopo 9 s la separazione resta inferiore a 1 mm.
+- Per confrontare due piccole oscillazioni, premere **Predefiniti** e tenere premuto Maiusc. Su θ₁ premere 11 volte la freccia sinistra e su θ₂ due volte la freccia destra. Entrambi gli angoli indicano 10°. Premere **Confronta** e poi **Avvia**. Con lo stesso scarto di 0,01°, dopo 9 s la separazione resta inferiore a 1 mm.
+- Impostare lo scarto a zero e premere **Applica parametri** per sovrapporre esattamente i due moti.
 - Lo scarto può essere zero oppure avere un valore assoluto compreso tra 0,000000001° e 180°, estremi inclusi. Uno scarto troppo piccolo viene segnalato senza modificare l'esperimento. Il campo e la legenda conservano le cifre quando si riapre il confronto o si torna da Live. Una distanza positiva che arrotondata apparirebbe nulla viene indicata con `<0,01 mm`.
 
 ## Attrito perni
@@ -94,7 +97,7 @@ S₂ = 0,10 s₂² g m₂ L₂
 Dᵢ = 0,80 Sᵢ
 ```
 
-Le velocità dei giunti sono `w₁ = u` e `w₂ = v − u`. In scorrimento si aggiunge la coppia `−Dᵢ sign(wᵢ)`. A velocità nulla si risolve il sistema nelle coordinate `a` e `b − a`, imponendo accelerazione relativa nulla ai giunti in aderenza. La posizione si mantiene finché il modulo della reazione richiesta è minore o uguale a `Sᵢ`. Le due reazioni si calcolano insieme, includendo la presa in Live. Nel caso della guida `S₂ = 0,24525 N·m`. Con le aste verticali, tirando orizzontalmente la seconda massa, uno spostamento del bersaglio di 1 mm produce 0,20 N e la cerniera tiene. A 1,5 mm la forza raggiunge 0,30 N e la cerniera cede.
+Le velocità dei giunti sono `w₁ = u` e `w₂ = v − u`. In scorrimento si aggiunge la coppia `−Dᵢ sign(wᵢ)`. A velocità nulla si risolve il sistema nelle coordinate `a` e `b − a`, imponendo accelerazione relativa nulla ai giunti in aderenza. La posizione si mantiene finché il modulo della reazione richiesta è minore o uguale a `Sᵢ`. Le due reazioni si calcolano insieme, includendo la presa in Live. Nella [prova della soglia di distacco](#attrito-secco) `S₂ = 0,24525 N·m`. Con le aste verticali, tirando orizzontalmente la seconda massa, uno spostamento del bersaglio di 1 mm produce 0,20 N e la cerniera tiene. A 1,5 mm la forza raggiunge 0,30 N e la cerniera cede.
 
 In assenza di presa o di nuovi blocchi, il bilancio diventa `dE/dt = −k₁ w₁² − k₂ w₂² − D₁ |w₁| − D₂ |w₂|`. L'aderenza non compie lavoro. Con forte smorzamento e gravità debole il moto può avvicinarsi molto lentamente alla quiete. Una velocità piccola da sola non determina l'arresto.
 
@@ -116,7 +119,7 @@ node --test
 
 I test verificano geometria, simmetria, energia, indipendenza dalla frequenza di disegno, campionamento delle scie e confronto fra traiettorie. In Live verificano anche la risposta di entrambe le masse, la continuità al rilascio, i gesti brevi, i limiti di forza e il ritorno in Preparazione.
 
-Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici, con e senza attrito secco. Altre prove isolano i quattro contributi alla dissipazione e verificano l'aderenza con attrito viscoso nullo. A sottopassi di 1/480 s e 1/960 s, con i parametri della guida e θ₂ iniziale di 10°, la cerniera si ferma dopo circa 2,034 s a 0,6734°. Con entrambi i cursori del perno superiore al 50%, cerniera libera e angoli iniziali di 0° e 90°, il perno superiore si stacca dopo circa 0,07141 s.
+Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici, con e senza attrito secco. Altre prove isolano i quattro contributi alla dissipazione e verificano l'aderenza con attrito viscoso nullo. A sottopassi di 1/480 s e 1/960 s, con i parametri della [prova della soglia di distacco](#attrito-secco) e θ₂ iniziale di 10°, la cerniera si ferma dopo circa 2,034 s a 0,6734°. Con entrambi i cursori del perno superiore al 50%, cerniera libera e angoli iniziali di 0° e 90°, il perno superiore si stacca dopo circa 0,07141 s.
 
 ### Prove dell'interfaccia
 
