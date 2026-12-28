@@ -438,8 +438,8 @@ $('#theme').onclick = () => {
 }
 function expand() {
   const large = $('#experiment').classList.toggle('large')
-  $('#expand').setAttribute('aria-pressed', large)
-  $('#expand').title = large ? 'Riduci simulazione' : 'Espandi simulazione'
+  $('#expand').title = large ? 'Mostra impostazioni' : 'Espandi simulazione'
+  $('#expand').setAttribute('aria-label', $('#expand').title)
   $('aside').inert = large
   $('header').inert = large
 }

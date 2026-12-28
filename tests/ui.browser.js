@@ -104,6 +104,19 @@ for (const engine of [chromium, firefox]) {
       await link.click({ trial: true })
     })
 
+    test('i cursori nella vista espansa riportano ai parametri', async t => {
+      const page = await openPage(t)
+      const expand = page.getByRole('button', { name: 'Espandi simulazione' })
+      await expand.click()
+      const settings = page.getByRole('button', { name: 'Mostra impostazioni' })
+      assert.ok(await settings.locator('.settings use').isVisible())
+      assert.ok(await settings.locator('.expand').isHidden())
+      await settings.click()
+      assert.ok(await expand.locator('.expand').isVisible())
+      assert.ok(await expand.locator('.settings').isHidden())
+      assert.ok(await page.getByRole('heading', { name: 'Parametri' }).isVisible())
+    })
+
     test('il confronto a 10° del README si prepara con le frecce', async t => {
       const page = await openPage(t)
       await page.click('#defaults')
