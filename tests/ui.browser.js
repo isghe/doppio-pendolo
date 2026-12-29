@@ -104,6 +104,41 @@ for (const engine of [chromium, firefox]) {
       await link.click({ trial: true })
     })
 
+    test('i cursori nella vista espansa riportano ai parametri', async t => {
+      const page = await openPage(t)
+      const expand = page.getByRole('button', { name: 'Espandi simulazione' })
+      await expand.click()
+      const settings = page.getByRole('button', { name: 'Mostra impostazioni' })
+      assert.ok(await settings.locator('.settings use').isVisible())
+      assert.ok(await settings.locator('.expand').isHidden())
+      await settings.click()
+      assert.ok(await expand.locator('.expand').isVisible())
+      assert.ok(await expand.locator('.settings').isHidden())
+      assert.ok(await page.getByRole('heading', { name: 'Parametri' }).isVisible())
+    })
+
+    test('il pulsante porta in vista i parametri solo se necessario, Esc conserva la posizione', async t => {
+      const page = await openPage(t)
+      const heading = page.getByRole('heading', { name: 'Parametri' })
+      const sizes = [
+        [844, 390], [320, 568], [360, 640], [568, 320], [390, 844], [414, 736],
+        [768, 1024], [900, 700], [901, 700], [932, 430], [1366, 768]
+      ]
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height })
+        await page.evaluate(() => scrollTo(0, 0))
+        await page.tap('#expand')
+        await page.keyboard.press('Escape')
+        assert.equal(await page.evaluate(() => scrollY), 0)
+        const before = await heading.boundingBox()
+        await page.tap('#expand')
+        await page.getByRole('button', { name: 'Mostra impostazioni' }).tap()
+        const box = await heading.boundingBox()
+        assert.ok(box.y >= 0 && box.y + box.height <= height, `${width}×${height}: titolo a ${box.y} px`)
+        if (before.y + before.height <= height) assert.equal(await page.evaluate(() => scrollY), 0)
+      }
+    })
+
     test('il confronto a 10° del README si prepara con le frecce', async t => {
       const page = await openPage(t)
       await page.click('#defaults')

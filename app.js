@@ -436,12 +436,17 @@ $('#theme').onclick = () => {
   $('#theme').setAttribute('aria-pressed', dark)
   resize()
 }
-function expand() {
+function expand(event) {
   const large = $('#experiment').classList.toggle('large')
-  $('#expand').setAttribute('aria-pressed', large)
-  $('#expand').title = large ? 'Riduci simulazione' : 'Espandi simulazione'
-  $('aside').inert = large
+  $('#expand').title = large ? 'Mostra impostazioni' : 'Espandi simulazione'
+  $('#expand').setAttribute('aria-label', $('#expand').title)
+  const settings = $('aside')
+  settings.inert = large
   $('header').inert = large
+  // Il pulsante porta ai parametri fuori vista. Esc mantiene la posizione della pagina.
+  if (!large && event && $('aside h2').getBoundingClientRect().bottom > innerHeight) {
+    settings.scrollIntoView({ block: 'start' })
+  }
 }
 $('#expand').onclick = expand
 document.addEventListener('keydown', event => {
