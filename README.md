@@ -67,7 +67,9 @@ Con i parametri predefiniti, dopo 10 s la differenza fra gli angoli è circa 43�
 
 ### Attrito secco
 
-Con l'attrito secco un giunto può fermarsi anche con l'asta inclinata. La gravità, il movimento dell'altra asta o la presa in Live possono farlo ripartire. Una trazione debole può lasciare il giunto fermo. Continuando a tirare si può superare la soglia anche al 99%.
+Con l'attrito secco un giunto può fermarsi anche con l'asta inclinata. La gravità, il movimento dell'altra asta o la presa in Live possono farlo ripartire. La soglia cresce sempre più rapidamente verso il 100%. Con un solo giunto mobile, dal **92%** l'attrito secco basta a tenerlo fermo in qualsiasi posa sotto la sola azione della gravità. Se il giunto è già in moto, può ancora scorrere prima di fermarsi. Solo il **100%** lo blocca all'istante.
+
+In Live la presa è limitata a 60 N. Con i parametri predefiniti, dalla verticale inferiore, tirando la massa arancione si possono esercitare al massimo 120 N·m sul perno e 60 N·m sulla cerniera. Al 99% le rispettive soglie sono circa 288 e 96 N·m. Se entrambi aderiscono, tirare più lontano non basta. Ridurre l'attrito secco per far ripartire il pendolo.
 
 Quando tutti i giunti mobili aderiscono, compare **In quiete**. Il tempo e il campionamento delle scie continuano e in Live si può ancora tirare. In Confronta le regolazioni sono comuni, ma ciascun pendolo può fermarsi in una posa diversa. La quiete viene indicata quando entrambi sono fermi.
 
@@ -75,8 +77,10 @@ Per provare la soglia con masse da 1 kg, aste da 1 m e gravità di 9,81 m/s², i
 
 1. Premere **Predefiniti**, impostare l'attrito viscoso del perno superiore al 100% e portare entrambi i cursori della cerniera al 50%.
 2. Su θ₂ premere Maiusc e freccia destra, poi freccia destra per passare da −10° a 1°.
-3. Premere **Confronta**, impostare lo scarto a +1°, premere **Applica parametri** e poi **Avvia**. A resta a 1°, mentre B parte da 2°. La soglia è circa 1,43254° dalla verticale inferiore.
+3. Premere **Confronta**, impostare lo scarto a +2°, premere **Applica parametri** e poi **Avvia**. A resta a 1°, mentre B parte da 3°. La soglia è circa 2,866° dalla verticale inferiore.
 4. Premere **Ripristina**, portare a 0% solo l'attrito secco della cerniera e avviare di nuovo. Partono entrambi.
+
+**Prova di frenata.** In Preparazione premere **Predefiniti** e bloccare il perno superiore portando il suo attrito secco al 100%. Su θ₂ premere dieci volte Maiusc e freccia destra per arrivare a 90°. Lasciare a zero i due viscosi e provare l'attrito secco della cerniera al 75%, al 90% e al 92%. Premere **Avvia** per ogni prova e **Ripristina** tra le prove. Al 75% la massa arancione si ferma dopo circa 4,25 s, al 90% dopo 1,27 s. Al 92% rimane orizzontale fin dall'inizio. Riportare il cursore al 90% durante la quiete per vederla partire.
 
 ## Modello e integrazione
 
@@ -107,12 +111,14 @@ Ogni coefficiente cresce senza limite quando il rispettivo cursore si avvicina a
 Con l'attrito secco attivo, la taratura usa come riferimento i massimi momenti gravitazionali rispetto ai due perni. Con `M = m₁ + m₂` e `s₁`, `s₂` pari alle percentuali di attrito secco divise per 100, le coppie statiche massime `S` e i moduli delle coppie dinamiche `D` in N·m sono
 
 ```text
-S₁ = 0,10 s₁² g (M L₁ + m₂ L₂)
-S₂ = 0,10 s₂² g m₂ L₂
+S₁ = 0,10 s₁² / (1 − s₁) · g (M L₁ + m₂ L₂)
+S₂ = 0,10 s₂² / (1 − s₂) · g m₂ L₂
 Dᵢ = 0,80 Sᵢ
 ```
 
-Le velocità dei giunti sono `w₁ = u` e `w₂ = v − u`. In scorrimento si aggiunge la coppia `−Dᵢ sign(wᵢ)`. A velocità nulla si risolve il sistema nelle coordinate `a` e `b − a`, imponendo accelerazione relativa nulla ai giunti in aderenza. La posizione si mantiene finché il modulo della reazione richiesta è minore o uguale a `Sᵢ`. Le due reazioni si calcolano insieme, includendo la presa in Live. Nella [prova della soglia di distacco](#attrito-secco) `S₂ = 0,24525 N·m`. Con le aste verticali, tirando orizzontalmente la seconda massa, uno spostamento del bersaglio di 1 mm produce 0,20 N e la cerniera tiene. A 1,5 mm la forza raggiunge 0,30 N e la cerniera cede.
+Queste formule valgono per i giunti mobili. Il fattore `0,10 s² / (1 − s)` vale 0,05 al 50%, 0,81 al 90% e 9,801 al 99%. Raggiunge 1 a circa il 91,61% e cresce senza limite. Al 100% si applica direttamente il vincolo.
+
+Le velocità dei giunti sono `w₁ = u` e `w₂ = v − u`. In scorrimento si aggiunge la coppia `−Dᵢ sign(wᵢ)`. A velocità nulla si risolve il sistema nelle coordinate `a` e `b − a`, imponendo accelerazione relativa nulla ai giunti in aderenza. La posizione si mantiene finché il modulo della reazione richiesta è minore o uguale a `Sᵢ`. Le due reazioni si calcolano insieme, includendo la presa in Live. Nella [prova della soglia di distacco](#attrito-secco) `S₂ = 0,4905 N·m`. Con le aste verticali, tirando orizzontalmente la seconda massa, uno spostamento del bersaglio di 2 mm produce 0,40 N e la cerniera tiene. A 3 mm la forza raggiunge 0,60 N e la cerniera cede.
 
 In assenza di presa o di nuovi blocchi, il bilancio diventa `dE/dt = −k₁ w₁² − k₂ w₂² − D₁ |w₁| − D₂ |w₂|`. L'aderenza non compie lavoro. Con forte smorzamento e gravità debole il moto può avvicinarsi molto lentamente alla quiete. Una velocità piccola da sola non determina l'arresto.
 
@@ -146,7 +152,7 @@ node --test
 
 I test verificano geometria, simmetria, energia, indipendenza dalla frequenza di disegno, campionamento delle scie e confronto fra traiettorie. In Live verificano anche la risposta di entrambe le masse, la continuità al rilascio, i gesti brevi, i limiti di forza e il ritorno in Preparazione.
 
-Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici, con e senza attrito secco. Altre prove isolano i quattro contributi alla dissipazione e verificano l'aderenza con attrito viscoso nullo. A sottopassi di 1/480 s e 1/960 s, con i parametri della [prova della soglia di distacco](#attrito-secco) e θ₂ iniziale di 10°, la cerniera si ferma dopo circa 2,119 s a −0,8780°. Con entrambi i cursori del perno superiore al 50%, cerniera libera e angoli iniziali di 0° e 90°, il perno superiore si stacca dopo circa 0,07141 s.
+Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici, con e senza attrito secco. Altre prove isolano i quattro contributi alla dissipazione e verificano l'aderenza con attrito viscoso nullo. A sottopassi di 1/480 s e 1/960 s, con i parametri della [prova della soglia di distacco](#attrito-secco) e θ₂ iniziale di 10°, la cerniera si ferma dopo circa 1,0605 s a −0,3734°. Con entrambi i cursori del perno superiore al 50%, cerniera libera e angoli iniziali di 0° e 90°, il perno superiore si stacca dopo circa 0,10105 s. Le prove verificano anche la tenuta a 90° dal 92%, la frenata al 99% e l'aderenza della cerniera dopo un lancio in Live a 30, 60 e 120 Hz.
 
 ### Prove dell'interfaccia
 
@@ -160,7 +166,7 @@ npm run test:ui
 
 Le esecuzioni successive richiedono solo `npm run test:ui`. Per usare Edge già installato al posto di Chromium, impostare la variabile di ambiente `PLAYWRIGHT_CHROMIUM_CHANNEL` a `msedge`.
 
-La suite avvia un server locale su una porta libera e lo chiude al termine. Verifica gli scarti piccoli, il cambio di modalità, la pausa con clic e tocco, la ripresa dopo una sospensione, i gesti con mouse e tastiera e i blocchi dei perni.
+La suite avvia un server locale su una porta libera e lo chiude al termine. Verifica gli scarti piccoli, il cambio di modalità, la pausa con clic e tocco, la ripresa dopo una sospensione, i gesti con mouse e tastiera e i blocchi dei perni. Per entrambi i tipi di attrito ripete la sequenza 98% → 99% → 100% → 99% in moto e in pausa.
 
 ### Distribuzione
 
