@@ -273,6 +273,10 @@ function trial(state, h, model, grip, initial, mode) {
   return { next, suspect, stop1, stop2, release }
 }
 
+function jointAtRoundoff([, , u, v]) {
+  return Math.abs(v - u) <= Number.EPSILON * (Math.abs(u) + Math.abs(v))
+}
+
 function dryStep(state, h, model, grip, initial, previous, depth = 0) {
   const mode = resolve(state, model, grip, previous)
   if (mode) {
@@ -280,7 +284,11 @@ function dryStep(state, h, model, grip, initial, previous, depth = 0) {
     if (dir[0] === 0 && dir[1] === 0) return { state, angles }
     const { next, suspect, stop1, stop2, release } = trial(state, h, model, grip, initial, mode)
     if (!suspect && !stop1 && !stop2 && !release) return { state: next, angles }
-    if (Math.abs(h) <= TIME_EPS &&
+    // Se v − u ha già cambiato segno e ai due estremi è al limite di
+    // precisione, dimezzare ancora può riprodurre le stesse velocità.
+    // La sola vicinanza a zero non basta per dichiarare un arresto.
+    const jointStop = stop2 && !stop1 && !release && jointAtRoundoff(state) && jointAtRoundoff(next)
+    if ((Math.abs(h) <= TIME_EPS || jointStop) &&
         (!stop1 || Math.abs(next[2]) <= SPEED_EPS) &&
         (!stop2 || Math.abs(next[3] - next[2]) <= SPEED_EPS)) {
       const end = stop1 || stop2

@@ -476,6 +476,37 @@ test('un errore su B lascia A e B allo stesso passo, incluse aderenze e scie', (
   assert.ok(sim.trails.every(trail => trail.length === 1))
 })
 
+test('in Live la cerniera aderisce dopo il rilascio di M2 in rotazione', () => {
+  for (const hz of [60, 120]) for (const [l1, l2, angle] of [[0.75, 1.5, 90], [1.5, 0.75, 60]]) {
+    const sim = experiment(0, 99, { m1: 0.5, m2: 2, l1, l2, g: 1, pivotDryFriction: 99, jointDryFriction: 99 })
+    sim.setLive(true)
+    const r = l1 + l2
+    sim.grab(1, { x: 0, y: r })
+    // In mezzo secondo il bersaglio percorre una corda a velocità costante.
+    for (let i = 1; i <= hz / 2; i++) {
+      const t = 2 * i / hz
+      sim.moveTarget({ x: r * t * Math.sin(angle * DEG), y: r * (1 - t + t * Math.cos(angle * DEG)) })
+      sim.advance(1 / hz)
+    }
+    sim.release()
+    sim.advance(1)
+    const [a, b, u, v] = sim.current[0]
+    assert.ok(u > 0)
+    assert.equal(u, v)
+    const bend = sim.stickAngles[0][1]
+    assert.notEqual(bend, null)
+    near(b - a, bend)
+    sim.advance(1)
+    if (angle === 90) {
+      assert.equal(sim.stickAngles[0][1], null)
+      assert.ok(sim.current[0][3] > sim.current[0][2])
+    } else {
+      assert.equal(sim.stickAngles[0][1], bend)
+    }
+    assert.equal(sim.time, 2.5)
+  }
+})
+
 test('arresto senza vibrazioni, quiete per altri 60 s e ripartenza a 0%', () => {
   const sim = experiment(100, 50, { jointDryFriction: 50 })
   sim.reset([0, 10 * DEG])
@@ -606,7 +637,7 @@ test('quiete o lento scorrimento e ripartenza in Live agli estremi dei parametri
           prev = e
         }
         // A gravità debole, con un'asta lunga o M2 molto più pesante,
-        // entrambi i giunti rallentano senza aderire.
+        // i giunti rallentano ma non aderiscono entro 45 s.
         if (g === 1 && (l1 === 1.5 || l2 === 1.5 || m2 === 4 * m1)) {
           assert.ok(!sim.atRest)
           const [, , u, v] = sim.current[0]
