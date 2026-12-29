@@ -34,6 +34,10 @@ Se il calcolo di un passo fallisce, compare un avviso e la simulazione si mette 
 
 ## Attrito perni
 
+**Prototipo della scala A.** Il cambiamento riguarda solo l’attrito viscoso del perno superiore. Per provare la nuova regolazione in Preparazione, lascia gli altri tre cursori a zero. Con la posa predefinita prova 25%, 50% e 60%, premendo **Ripristina** prima di ogni avvio. Al 50% il coefficiente viscoso è doppio rispetto alla scala precedente.
+
+Per osservare l’ultimo tratto, parti da **Predefiniti**. Tenendo premuto Maiusc, premi 12 volte la freccia sinistra su θ₁ e 7 volte la freccia destra su θ₂. Con le aste a 0° e 60° confronta 90%, 98%, 99% e 100% dalla stessa posa. Aumentando l’attrito in questo intervallo, la prima asta si muove sempre meno e dissipa meno energia. La massa arancione oscilla più a lungo. Al 99% la prima asta può ancora scendere lentamente, come si vede meglio ripetendo la prova dalla posa predefinita. Al 100% rimane fissa.
+
 Per il **Perno superiore** e la **Cerniera centrale** si regolano separatamente due tipi di attrito.
 
 - **Attrito viscoso** regola una resistenza proporzionale alla velocità di rotazione del giunto.
@@ -81,7 +85,7 @@ Il determinante del sistema nelle accelerazioni tangenziali è `1 − r c²`, po
 
 In Live il puntatore definisce un bersaglio in metri. Una molla smorzata esercita sulla massa afferrata la forza `F = 200 (bersaglio − posizione) − 24 velocità`, in unità SI, limitata a 60 N. Per `t(θ) = (cos θ, −sin θ)` il termine aggiunto alla prima equazione delle accelerazioni è `F · t(a) / (m₁ + m₂)`. Solo afferrando m₂ si aggiunge anche `F · t(b) / m₂` alla seconda. La forza viene ricalcolata a ogni valutazione di Runge-Kutta. Al rilascio la forza della presa cessa e l'attrito dei giunti resta attivo.
 
-Per i giunti mobili, con `p₁` e `p₂` pari alle percentuali di attrito viscoso divise per 100, i coefficienti viscosi sono `k₁ = 4 (m₁ + m₂) L₁² p₁²` e `k₂ = 4 m₂ L₂² p₂²` in unità SI. Al primo giunto conta la velocità rispetto al supporto, al secondo la velocità relativa tra le aste. Durante il moto libero con il solo attrito viscoso si ha `dE/dt = −k₁ u² − k₂ (v − u)²`. Se le aste ruotano insieme, la cerniera centrale non dissipa energia.
+Per i giunti mobili, con `p₁` e `p₂` pari alle percentuali di attrito viscoso divise per 100, i coefficienti viscosi sono `k₁ = 4 (m₁ + m₂) L₁² p₁² / (1 − p₁)` e `k₂ = 4 m₂ L₂² p₂²` in unità SI. Il primo coefficiente cresce senza limite per `p₁` che tende a 1 da sinistra. Al 100% si applica direttamente il vincolo. Al primo giunto conta la velocità rispetto al supporto, al secondo la velocità relativa tra le aste. Durante il moto libero con il solo attrito viscoso si ha `dE/dt = −k₁ u² − k₂ (v − u)²`. Se le aste ruotano insieme, la cerniera centrale non dissipa energia.
 
 Con l'attrito secco attivo, la taratura usa come riferimento i massimi momenti gravitazionali rispetto ai due perni. Con `M = m₁ + m₂` e `s₁`, `s₂` pari alle percentuali di attrito secco divise per 100, le coppie statiche massime `S` e i moduli delle coppie dinamiche `D` in N·m sono
 
@@ -97,7 +101,7 @@ In assenza di presa o di nuovi blocchi, il bilancio diventa `dE/dt = −k₁ w�
 
 Con il primo perno bloccato resta un pendolo semplice di lunghezza L₂. Con la cerniera centrale bloccata il sistema ruota con un solo grado di libertà e momento d'inerzia `I = (m₁ + m₂) L₁² + m₂ L₂² + 2 m₂ L₁ L₂ cos(b − a)`. Il blocco istantaneo conserva il momento angolare rispetto al punto attorno al quale il sistema può ancora ruotare. Lo sblocco non restituisce l'energia persa.
 
-`simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. In presenza di attrito secco, il calcolo suddivide il sottopasso per localizzare arresti e distacchi, rivaluta i vincoli e completa il tempo residuo. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
+`simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. Con forte attrito viscoso ogni sottopasso viene ulteriormente diviso in base alle inerzie e allo smorzamento dei giunti e della presa. In presenza di attrito secco, il calcolo localizza arresti e distacchi, rivaluta i vincoli e completa il tempo residuo. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
 
 Se il browser o il computer si sospende, al ritorno il simulatore recupera al massimo 250 ms per aggiornamento e scarta il ritardo restante. La soglia si applica ai fotogrammi e agli eventi dell'interfaccia, prima del fattore di velocità. Le chiamate dirette a `advance` integrano sempre l'intero intervallo richiesto.
 

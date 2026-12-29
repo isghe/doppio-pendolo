@@ -376,6 +376,35 @@ for (const engine of [chromium, firefox]) {
       assert.equal(await page.textContent('#angle2'), '1°')
     }
 
+    test('il perno si blocca solo all’ultimo scatto, in moto e in pausa', async t => {
+      const page = await openPage(t)
+      await page.click('#compare')
+      await setSlider(page, 'pivotFriction', 98)
+      await page.click('#play')
+      await waitForMotion(page)
+      const slider = page.locator('#pivotFriction')
+      for (const running of [true, false]) {
+        if (!running) await page.click('#play')
+        const time = await page.textContent('#time')
+        await slider.press('ArrowRight')
+        assert.equal(await slider.inputValue(), '99')
+        assert.ok(await page.isHidden('#pivot-lock'))
+        await slider.press('ArrowRight')
+        assert.ok(await page.isVisible('#pivot-lock'))
+        const angle = await page.textContent('#angle1')
+        if (running) await waitForMotion(page)
+        assert.equal(await page.textContent('#angle1'), angle)
+        await slider.press('ArrowLeft')
+        assert.ok(await page.isHidden('#pivot-lock'))
+        assert.equal(await page.textContent('#status'), running ? 'In moto' : 'In pausa')
+        if (!running) assert.equal(await page.textContent('#time'), time)
+        await slider.press('ArrowLeft')
+      }
+      await page.click('#reset')
+      assert.equal(await page.textContent('#angle1'), '120°')
+      assert.equal(await slider.inputValue(), '98')
+    })
+
     test('due cursori per perno, blocchi indipendenti e ritorno da Live', async t => {
       const page = await openPage(t, 320)
       const controls = page.locator('.friction')
