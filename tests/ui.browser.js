@@ -384,14 +384,16 @@ for (const engine of [chromium, firefox]) {
       })
     }
 
-    async function checkLastStep(t, key) {
+    async function checkLastStep(t, key, dry = false) {
+      const active = key + (dry ? 'DryFriction' : 'Friction')
+      const other = key + (dry ? 'Friction' : 'DryFriction')
       const page = await openPage(t)
       await page.click('#compare')
       const lock = '#' + key + '-lock'
-      await setSlider(page, key + 'Friction', 98)
+      await setSlider(page, active, 98)
       await page.click('#play')
       await waitForMotion(page)
-      const slider = page.locator('#' + key + 'Friction')
+      const slider = page.locator('#' + active)
       for (const running of [true, false]) {
         if (!running) await page.click('#play')
         const time = await page.textContent('#time')
@@ -420,11 +422,11 @@ for (const engine of [chromium, firefox]) {
         await slider.press('ArrowLeft')
         assert.ok(await page.isHidden(lock))
         await slider.press('ArrowRight')
-        await setSlider(page, key + 'DryFriction', 100)
+        await setSlider(page, other, 100)
         await slider.press('ArrowLeft')
         assert.equal(await slider.inputValue(), '99')
         assert.ok(await page.isVisible(lock))
-        await setSlider(page, key + 'DryFriction', 0)
+        await setSlider(page, other, 0)
         assert.ok(await page.isHidden(lock))
         assert.equal(await page.textContent('#status'), running ? 'In moto' : 'In pausa')
         if (!running) assert.equal(await page.textContent('#time'), time)
@@ -437,6 +439,9 @@ for (const engine of [chromium, firefox]) {
 
     test('il perno si blocca solo all’ultimo scatto, in moto e in pausa', t => checkLastStep(t, 'pivot'))
     test('la cerniera si blocca solo all’ultimo scatto, in moto e in pausa', t => checkLastStep(t, 'joint'))
+
+    test('ultimo scatto del secco sul perno in moto e in pausa', t => checkLastStep(t, 'pivot', true))
+    test('ultimo scatto del secco sulla cerniera in moto e in pausa', t => checkLastStep(t, 'joint', true))
 
     test('due cursori per perno, blocchi indipendenti e ritorno da Live', async t => {
       const page = await openPage(t, 320)
@@ -467,11 +472,11 @@ for (const engine of [chromium, firefox]) {
       assert.deepEqual(await values(), [0, 0, 0, 0])
     })
 
-    test('soglia di distacco a 320 px, A resta a 1° mentre B parte da 2°', async t => {
+    test('soglia di distacco a 320 px, A resta a 1° mentre B parte da 3°', async t => {
       const page = await openPage(t, 320)
       await prepareThreshold(page)
       await page.click('#compare')
-      await page.fill('#delta', '+1')
+      await page.fill('#delta', '+2')
       await page.click('#apply')
       const distance = await page.textContent('#distance')
       await page.click('#play')
@@ -539,14 +544,16 @@ for (const engine of [chromium, firefox]) {
       const [x, y] = await secondMass(page)
       await page.mouse.move(x, y)
       await page.mouse.down()
-      // La componente verticale attiva la presa. Con questa scala 1 px
-      // di trazione laterale resta sotto la soglia di 2,35 N.
+      // Con M2 di 2 kg e g = 12, al 99% neppure 60 N bastano.
       await page.mouse.move(x + 1, y - 6)
       await waitForMotion(page)
       assert.equal(await page.textContent('#status'), 'In quiete')
       assert.equal(await page.textContent('#angle2'), '0°')
       assert.equal(await page.getAttribute('.m2 .angle', 'aria-pressed'), 'true')
-      await page.mouse.move(x + 30, y - 6)
+      await page.mouse.move(x + 100, y - 6)
+      await waitForMotion(page)
+      assert.equal(await page.textContent('#angle2'), '0°')
+      await setSlider(page, 'jointDryFriction', 75)
       await page.waitForFunction(() => document.querySelector('#angle2').textContent !== '0°')
       assert.equal(await page.textContent('#angle1'), '0°')
       await page.mouse.up()
