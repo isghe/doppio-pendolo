@@ -26,9 +26,12 @@ test('i parametri precedenti equivalgono esattamente a due giunti liberi', () =>
 })
 
 test('energia residua a 2 e 10 secondi per la taratura di riferimento', () => {
+  // Percentuali calcolate a parte con Dormand-Prince del quinto ordine.
   for (const [pivot, joint, at2, at10] of [
-    [0, 0, 100, 100], [25, 25, 38.92, 10.75], [50, 0, 26.41, 1.41],
-    [0, 50, 29.19, 23.82], [50, 50, 11.84, 0.94], [99, 99, 1.74, 0]
+    [0, 0, 100, 100], [25, 25, 29.08, 8.31], [50, 0, 11.86, 0.10],
+    [0, 50, 28.72, 22.56], [50, 50, 4.25, 0.03], [75, 0, 10.26, 0.03],
+    [90, 0, 64.05, 1.24], [99, 0, 97.45, 86.09], [0, 90, 65.68, 31.94],
+    [0, 99, 96.51, 83.86], [99, 99, 97.92, 89.19]
   ]) {
     const sim = experiment(pivot, joint)
     const min = energy([0, 0, 0, 0], sim.params)
@@ -50,8 +53,8 @@ test('la potenza dissipata dipende dalle velocità relative, anche dopo la presa
     const h = 1e-6
     const change = energy(step(state, p, h), p) - energy(step(state, p, -h), p)
     const [, , u, v] = state
-    const k1 = 4 * (p.m1 + p.m2) * p.l1 ** 2 * (p.pivotFriction / 100) ** 2
-    const k2 = 4 * p.m2 * p.l2 ** 2 * (p.jointFriction / 100) ** 2
+    const k1 = 4 * (p.m1 + p.m2) * p.l1 ** 2 * p.pivotFriction ** 2 / (100 * (100 - p.pivotFriction))
+    const k2 = 4 * p.m2 * p.l2 ** 2 * p.jointFriction ** 2 / (100 * (100 - p.jointFriction))
     near(change / (2 * h), -k1 * u ** 2 - k2 * (v - u) ** 2, 1e-7)
   }
   checkPower([1, 0.5, 2, 2], experiment(0, 90).params)
@@ -68,6 +71,105 @@ test('la potenza dissipata dipende dalle velocità relative, anche dopo la presa
     assert.ok(current <= previous + 1e-10)
     previous = current
   }
+})
+
+test('potenza del perno superiore dal 75% al 99%, anche con attrito secco', () => {
+  const state = [0.3, -0.5, 1, 1]
+  for (const [pivot, k] of [[75, 18], [90, 64.8], [99, 784.08]]) {
+    for (const pivotDryFriction of [0, 50]) {
+      const p = experiment(pivot, 0, { pivotDryFriction }).params
+      const h = 1e-7
+      const change = energy(step(state, p, h), p) - energy(step(state, p, -h), p)
+      const dry = pivotDryFriction ? 0.8 * 0.73575 : 0
+      near(change / (2 * h), -k - dry, 1e-5)
+    }
+  }
+})
+
+test('al 99% il perno scivola e M2 oscilla, al 100% M1 resta fissa', () => {
+  for (const [pivot, drift, peak] of [[98, null, 48.02], [99, 41.46, 53.77], [100, 0, 60]]) {
+    const sim = experiment(pivot, 0)
+    sim.reset([0, 60 * DEG])
+    sim.running = true
+    sim.advance(20)
+    let max = 0
+    for (let i = 0; i < 10 / STEP; i++) {
+      sim.advance(STEP)
+      max = Math.max(max, Math.abs(sim.current[0][1]) / DEG)
+    }
+    near(max, peak, 0.01)
+    if (drift !== null) {
+      sim.reset(START)
+      sim.running = true
+      sim.advance(30)
+      near((START[0] - sim.current[0][0]) / DEG, drift, 0.01)
+    }
+  }
+})
+
+test('la cerniera scorre fino al 99% e conserva la piega solo al 100%', () => {
+  for (const [joint, bend] of [[90, 7.63], [98, 43.06], [99, 51.07], [100, 60]]) {
+    const sim = experiment(0, joint)
+    sim.reset([0, 60 * DEG])
+    sim.running = true
+    sim.advance(10)
+    const [a, b, u, v] = sim.current[0]
+    near((b - a) / DEG, bend, 0.01)
+    if (joint === 100) {
+      near(b - a, 60 * DEG)
+      assert.equal(u, v)
+    } else {
+      assert.notEqual(u, v)
+    }
+  }
+})
+
+test('al 99% l’energia non aumenta a ogni sottopasso anche con inerzie estreme', () => {
+  for (const joint of [0, 99, 100]) for (const dry of [0, 50]) {
+    const p = experiment(99, joint, {
+      m1: 0.5, m2: 2, l1: 0.75, l2: 1.5, pivotDryFriction: dry, jointDryFriction: dry
+    }).params
+    const start = [0, 60 * DEG, 0, 0]
+    let state = start
+    let previous = energy(state, p)
+    for (let i = 0; i < 2 / (STEP / 2); i++) {
+      state = step(state, p, STEP / 2, null, start)
+      const current = energy(state, p)
+      assert.ok(current <= previous + 1e-10)
+      previous = current
+    }
+    assert.ok(previous < energy(start, p))
+  }
+})
+
+test('al 99% una partenza veloce mantiene lo scarto angolare sotto 0,05° dopo un secondo', () => {
+  function afterOneSecond(p, h) {
+    let state = [1, 0, 5, 0]
+    for (let i = 0; i < 1 / h; i++) state = step(state, p, h)
+    return state
+  }
+  const h = STEP / 2
+  const extreme = { m1: 0.5, m2: 2, l1: 0.75, l2: 1.5, g: 12 }
+  for (const p of [
+    experiment(99, 0, { m1: 0.5, m2: 0.5, l1: 1.5, l2: 0.75, g: 1 }).params,
+    experiment(0, 99, extreme).params, experiment(99, 99, extreme).params
+  ]) {
+    const actual = afterOneSecond(p, h)
+    const reference = afterOneSecond(p, h / 16)
+    for (const i of [0, 1]) near(actual[i] / DEG, reference[i] / DEG, 0.05)
+  }
+})
+
+test('con le aste piegate il primo sottopasso risolve la frenata della cerniera al 99%', () => {
+  const p = experiment(0, 99, {
+    m1: 0.5, m2: 2, l1: 1.5, l2: 0.75, g: 1, pivotDryFriction: 99, jointDryFriction: 99
+  }).params
+  const start = [0, 135 * DEG, 10, -5]
+  const h = STEP / 2
+  const actual = step(start, p, h)
+  let reference = start
+  for (let i = 0; i < 16; i++) reference = step(reference, p, h / 16)
+  for (const i of [0, 1]) near(actual[i] / DEG, reference[i] / DEG, 0.001)
 })
 
 test('perno superiore bloccato, pendolo semplice e presa limitata a m₂', () => {
@@ -285,7 +387,8 @@ test('potenza dei quattro cursori indipendenti, anche con il solo attrito secco'
       }).params
       const h = 1e-6
       const change = energy(step(state, p, h), p) - energy(step(state, p, -h), p)
-      const viscous = 8 * (pivot / 100) ** 2 * u ** 2 + 4 * (joint / 100) ** 2 * (v - u) ** 2
+      const viscous = 8 * (pivot / 100) ** 2 / (1 - pivot / 100) * u ** 2 +
+        4 * (joint / 100) ** 2 / (1 - joint / 100) * (v - u) ** 2
       const dry = 0.08 * p.g * (3 * (pivotDry / 100) ** 2 * Math.abs(u) +
         (jointDry / 100) ** 2 * Math.abs(v - u))
       near(change / (2 * h), -viscous - dry, 1e-7)
@@ -385,6 +488,37 @@ test('un errore su B lascia A e B allo stesso passo, incluse aderenze e scie', (
   assert.ok(sim.trails.every(trail => trail.length === 1))
 })
 
+test('in Live la cerniera aderisce dopo il rilascio di M2 in rotazione', () => {
+  for (const hz of [60, 120]) for (const [l1, l2, angle] of [[0.75, 1.5, 90], [1.5, 0.75, 60]]) {
+    const sim = experiment(0, 99, { m1: 0.5, m2: 2, l1, l2, g: 1, pivotDryFriction: 99, jointDryFriction: 99 })
+    sim.setLive(true)
+    const r = l1 + l2
+    sim.grab(1, { x: 0, y: r })
+    // In mezzo secondo il bersaglio percorre una corda a velocità costante.
+    for (let i = 1; i <= hz / 2; i++) {
+      const t = 2 * i / hz
+      sim.moveTarget({ x: r * t * Math.sin(angle * DEG), y: r * (1 - t + t * Math.cos(angle * DEG)) })
+      sim.advance(1 / hz)
+    }
+    sim.release()
+    sim.advance(1)
+    const [a, b, u, v] = sim.current[0]
+    assert.ok(u > 0)
+    assert.equal(u, v)
+    const bend = sim.stickAngles[0][1]
+    assert.notEqual(bend, null)
+    near(b - a, bend)
+    sim.advance(1)
+    if (angle === 90) {
+      assert.equal(sim.stickAngles[0][1], null)
+      assert.ok(sim.current[0][3] > sim.current[0][2])
+    } else {
+      assert.equal(sim.stickAngles[0][1], bend)
+    }
+    assert.equal(sim.time, 2.5)
+  }
+})
+
 test('arresto senza vibrazioni, quiete per altri 60 s e ripartenza a 0%', () => {
   const sim = experiment(100, 50, { jointDryFriction: 50 })
   sim.reset([0, 10 * DEG])
@@ -408,7 +542,7 @@ test('arresto senza vibrazioni, quiete per altri 60 s e ripartenza a 0%', () => 
   assert.equal(sim.trails[0].length, 300)
   sim.setFriction('jointDryFriction', 0)
   sim.advance(STEP)
-  assert.ok(sim.current[0][3] < 0)
+  assert.ok(sim.current[0][3] > 0)
 })
 
 test('due arresti simultanei nel sottopasso conservano la posa raggiunta', () => {
@@ -450,8 +584,8 @@ test('distacco per accoppiamento e arresto convergono dimezzando il sottopasso',
     assert.ok(release.next[0] > 0)
     const fixed = experiment(100, 50, { jointDryFriction: 50 }).params
     const stop = event(fixed, [0, 10 * DEG, 0, 0], h, s => s[3] === 0)
-    near(stop.time, 2.03389637554, 1e-10)
-    near(stop.next[1], 0.01175363936, 1e-11)
+    near(stop.time, 2.11870367219, 1e-10)
+    near(stop.next[1], -0.015323405506, 1e-11)
   }
 })
 
@@ -464,7 +598,7 @@ test('potenza viscosa e secca, anche in rotazione solidale e con presa Live', ()
     const [, , u, v] = state
     const h = 1e-6
     const change = energy(step(state, p, h, grip), p) - energy(step(state, p, -h, grip), p)
-    const loss = 2 * u ** 2 + (v - u) ** 2 + 0.8 * (0.73575 * Math.abs(u) + 0.24525 * Math.abs(v - u))
+    const loss = 4 * u ** 2 + 2 * (v - u) ** 2 + 0.8 * (0.73575 * Math.abs(u) + 0.24525 * Math.abs(v - u))
     const workRate = grip ? (200 * 0.02 - 24 * (u + v)) * (u + v) : 0
     near(change / (2 * h), workRate - loss, 1e-7)
   }
@@ -501,20 +635,31 @@ test('Live conserva la presa sotto soglia e distingue 0,20 N da 0,30 N', () => {
   }
 })
 
-test('arrivo in quiete e ripartenza in Live agli estremi dei parametri', () => {
+test('quiete o lento scorrimento e ripartenza in Live agli estremi dei parametri', () => {
   for (const m1 of [0.5, 2]) for (const m2 of [0.5, 2]) {
     for (const l1 of [0.75, 1.5]) for (const l2 of [0.75, 1.5]) {
       for (const g of [1, 12]) {
         const sim = experiment(50, 50, { m1, m2, l1, l2, g, pivotDryFriction: 50, jointDryFriction: 50 })
         sim.running = true
         let prev = energy(sim.current[0], sim.params)
-        for (let i = 0; i < 30 / STEP && !sim.atRest; i++) {
+        for (let i = 0; i < 45 / STEP && !sim.atRest; i++) {
           sim.advance(STEP)
           const e = energy(sim.current[0], sim.params)
           assert.ok(e <= prev + 1e-10)
           prev = e
         }
-        assert.ok(sim.atRest)
+        // A gravità debole, con un'asta lunga o M2 molto più pesante,
+        // i giunti rallentano ma non aderiscono entro 45 s.
+        if (g === 1 && (l1 === 1.5 || l2 === 1.5 || m2 === 4 * m1)) {
+          assert.ok(!sim.atRest)
+          const [, , u, v] = sim.current[0]
+          assert.ok(u < 0 && u > -0.002 && v > 0 && v < 0.001)
+          sim.advance(1)
+          const [, , nextU, nextV] = sim.current[0]
+          assert.ok(u < nextU && nextU < 0 && v > nextV && nextV > 0)
+        } else {
+          assert.ok(sim.atRest)
+        }
         sim.setLive(true)
         sim.setFriction('jointFriction', 99)
         sim.setFriction('pivotFriction', 99)

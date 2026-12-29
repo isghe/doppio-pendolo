@@ -51,6 +51,20 @@ I quattro cursori agiscono subito, anche durante il moto. Tempo, posizione, scia
 | Cerniera centrale | Le aste ruotano insieme conservando l'angolo tra loro. In Live si può tirare una qualsiasi delle due masse. |
 | Entrambi | Moto, tempo e scie restano fermi. Se la simulazione era attiva, sbloccando un giunto riprende dalla posa raggiunta, con velocità inizialmente nulle. Se era in pausa, resta in pausa. |
 
+### Attrito viscoso del perno superiore
+
+In **Preparazione** premere **Predefiniti** e lasciare gli altri tre cursori a zero. Dalla posa predefinita provare il 25%, il 50% e il 60%, premendo **Ripristina** prima di ogni avvio. Ripetere al 99% per osservare la lenta discesa della prima asta. Al 100% l'asta rimane fissa.
+
+Per osservare la massa arancione, premere **Predefiniti** e tenere premuto Maiusc. Su θ₁ premere 12 volte la freccia sinistra e su θ₂ 7 volte la freccia destra. Dalla stessa posa di 0° e 60° provare il 90%, il 98%, il 99% e il 100%, premendo **Ripristina** tra le prove.
+
+In questo intervallo, aumentando l'attrito, la prima asta si muove sempre meno e il perno dissipa meno energia. La massa arancione oscilla più a lungo. Fra il 99% e il 100% cambia anche il ritmo delle oscillazioni. Con il passare del tempo, al 99% la seconda asta attraversa la verticale sempre più in anticipo rispetto alla prova al 100%.
+
+### Attrito viscoso della cerniera centrale
+
+Ripetere la prova da 0° e 60° lasciando a zero entrambi gli attriti del perno superiore e l'attrito secco della cerniera. Regolare solo l'attrito viscoso della cerniera e osservare come cambia la differenza fra θ₂ e θ₁.
+
+Con i parametri predefiniti, dopo 10 s la differenza fra gli angoli è circa 43° al 98% e 51° al 99%. Al 100% resta di 60° per tutto il moto. Le due aste oscillano insieme attorno al perno superiore.
+
 ### Attrito secco
 
 Con l'attrito secco un giunto può fermarsi anche con l'asta inclinata. La gravità, il movimento dell'altra asta o la presa in Live possono farlo ripartire. Una trazione debole può lasciare il giunto fermo. Continuando a tirare si può superare la soglia anche al 99%.
@@ -81,7 +95,14 @@ Il determinante del sistema nelle accelerazioni tangenziali è `1 − r c²`, po
 
 In Live il puntatore definisce un bersaglio in metri. Una molla smorzata esercita sulla massa afferrata la forza `F = 200 (bersaglio − posizione) − 24 velocità`, in unità SI, limitata a 60 N. Per `t(θ) = (cos θ, −sin θ)` il termine aggiunto alla prima equazione delle accelerazioni è `F · t(a) / (m₁ + m₂)`. Solo afferrando m₂ si aggiunge anche `F · t(b) / m₂` alla seconda. La forza viene ricalcolata a ogni valutazione di Runge-Kutta. Al rilascio la forza della presa cessa e l'attrito dei giunti resta attivo.
 
-Per i giunti mobili, con `p₁` e `p₂` pari alle percentuali di attrito viscoso divise per 100, i coefficienti viscosi sono `k₁ = 4 (m₁ + m₂) L₁² p₁²` e `k₂ = 4 m₂ L₂² p₂²` in unità SI. Al primo giunto conta la velocità rispetto al supporto, al secondo la velocità relativa tra le aste. Durante il moto libero con il solo attrito viscoso si ha `dE/dt = −k₁ u² − k₂ (v − u)²`. Se le aste ruotano insieme, la cerniera centrale non dissipa energia.
+Per i giunti mobili, con `p₁` e `p₂` pari alle percentuali di attrito viscoso divise per 100, i coefficienti viscosi in N·m·s/rad sono
+
+```text
+k₁ = 4 (m₁ + m₂) L₁² p₁² / (1 − p₁)
+k₂ = 4 m₂ L₂² p₂² / (1 − p₂)
+```
+
+Ogni coefficiente cresce senza limite quando il rispettivo cursore si avvicina al 100%. Al 100% si applica direttamente il vincolo. Al primo giunto conta la velocità rispetto al supporto, al secondo la velocità relativa tra le aste. Durante il moto libero con il solo attrito viscoso si ha `dE/dt = −k₁ u² − k₂ (v − u)²`. Se le aste ruotano insieme, la cerniera centrale non dissipa energia.
 
 Con l'attrito secco attivo, la taratura usa come riferimento i massimi momenti gravitazionali rispetto ai due perni. Con `M = m₁ + m₂` e `s₁`, `s₂` pari alle percentuali di attrito secco divise per 100, le coppie statiche massime `S` e i moduli delle coppie dinamiche `D` in N·m sono
 
@@ -97,7 +118,9 @@ In assenza di presa o di nuovi blocchi, il bilancio diventa `dE/dt = −k₁ w�
 
 Con il primo perno bloccato resta un pendolo semplice di lunghezza L₂. Con la cerniera centrale bloccata il sistema ruota con un solo grado di libertà e momento d'inerzia `I = (m₁ + m₂) L₁² + m₂ L₂² + 2 m₂ L₁ L₂ cos(b − a)`. Il blocco istantaneo conserva il momento angolare rispetto al punto attorno al quale il sistema può ancora ruotare. Lo sblocco non restituisce l'energia persa.
 
-`simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. In presenza di attrito secco, il calcolo suddivide il sottopasso per localizzare arresti e distacchi, rivaluta i vincoli e completa il tempo residuo. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
+`simulation.js` conta intervalli di 1/240 s. Ogni intervallo usa due sottopassi Runge-Kutta del quarto ordine da 1/480 s per limitare la deriva energetica. Con forte attrito viscoso il calcolo suddivide ulteriormente il sottopasso in base alle inerzie, all'angolo tra le aste e allo smorzamento dei giunti e della presa. Quando le aste sono piegate possono bastare meno suddivisioni rispetto alla posa allineata.
+
+In presenza di attrito secco, il calcolo localizza arresti e distacchi, rivaluta i vincoli e completa il tempo residuo. Le velocità di riproduzione cambiano solo il tempo accumulato. La scia contiene al più 300 posizioni, campionate a 60 Hz. Il tempo trascorso con la scheda nascosta viene escluso.
 
 Se il browser o il computer si sospende, al ritorno il simulatore recupera al massimo 250 ms per aggiornamento e scarta il ritardo restante. La soglia si applica ai fotogrammi e agli eventi dell'interfaccia, prima del fattore di velocità. Le chiamate dirette a `advance` integrano sempre l'intero intervallo richiesto.
 
@@ -123,7 +146,7 @@ node --test
 
 I test verificano geometria, simmetria, energia, indipendenza dalla frequenza di disegno, campionamento delle scie e confronto fra traiettorie. In Live verificano anche la risposta di entrambe le masse, la continuità al rilascio, i gesti brevi, i limiti di forza e il ritorno in Preparazione.
 
-Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici, con e senza attrito secco. Altre prove isolano i quattro contributi alla dissipazione e verificano l'aderenza con attrito viscoso nullo. A sottopassi di 1/480 s e 1/960 s, con i parametri della [prova della soglia di distacco](#attrito-secco) e θ₂ iniziale di 10°, la cerniera si ferma dopo circa 2,034 s a 0,6734°. Con entrambi i cursori del perno superiore al 50%, cerniera libera e angoli iniziali di 0° e 90°, il perno superiore si stacca dopo circa 0,07141 s.
+Le prove sull'attrito includono il bilancio di energia, l'equivalenza con il modello originale a 0%, i vincoli a 100% per 60 secondi simulati e 25 combinazioni dei cursori agli estremi dei parametri fisici, con e senza attrito secco. Altre prove isolano i quattro contributi alla dissipazione e verificano l'aderenza con attrito viscoso nullo. A sottopassi di 1/480 s e 1/960 s, con i parametri della [prova della soglia di distacco](#attrito-secco) e θ₂ iniziale di 10°, la cerniera si ferma dopo circa 2,119 s a −0,8780°. Con entrambi i cursori del perno superiore al 50%, cerniera libera e angoli iniziali di 0° e 90°, il perno superiore si stacca dopo circa 0,07141 s.
 
 ### Prove dell'interfaccia
 
