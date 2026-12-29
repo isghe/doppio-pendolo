@@ -376,6 +376,14 @@ for (const engine of [chromium, firefox]) {
       assert.equal(await page.textContent('#angle2'), '1°')
     }
 
+    // Legge entrambi gli angoli nello stesso fotogramma, in decimi di grado.
+    function readAngles() {
+      return ['#angle1', '#angle2'].map(id => {
+        const text = document.querySelector(id).textContent
+        return Math.round(10 * Number(text.replace('°', '').replace(',', '.')))
+      })
+    }
+
     async function checkLastStep(t, key) {
       const page = await openPage(t)
       await page.click('#compare')
@@ -392,9 +400,23 @@ for (const engine of [chromium, firefox]) {
         assert.ok(await page.isHidden(lock))
         await slider.press('ArrowRight')
         assert.ok(await page.isVisible(lock))
-        const angle = await page.textContent('#angle1')
-        if (running) await waitForMotion(page)
-        if (key === 'pivot') assert.equal(await page.textContent('#angle1'), angle)
+        if (key === 'pivot') {
+          const angle = await page.textContent('#angle1')
+          if (running) await waitForMotion(page)
+          assert.equal(await page.textContent('#angle1'), angle)
+        } else {
+          const [a, b] = await page.evaluate(readAngles)
+          if (running) {
+            await page.waitForFunction(initial => {
+              const text = document.querySelector('#angle1').textContent
+              return Math.abs(10 * parseFloat(text.replace(',', '.')) - initial) > 10
+            }, a)
+          }
+          const [c, d] = await page.evaluate(readAngles)
+          // Il passaggio fra +180° e −180° non cambia la piega.
+          const delta = (d - c) - (b - a)
+          assert.ok(Math.abs(delta - 3600 * Math.round(delta / 3600)) <= 2)
+        }
         await slider.press('ArrowLeft')
         assert.ok(await page.isHidden(lock))
         await slider.press('ArrowRight')

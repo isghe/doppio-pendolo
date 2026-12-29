@@ -160,6 +160,18 @@ test('al 99% una partenza veloce mantiene lo scarto angolare sotto 0,05° dopo u
   }
 })
 
+test('con le aste piegate il primo sottopasso risolve la frenata della cerniera al 99%', () => {
+  const p = experiment(0, 99, {
+    m1: 0.5, m2: 2, l1: 1.5, l2: 0.75, g: 1, pivotDryFriction: 99, jointDryFriction: 99
+  }).params
+  const start = [0, 135 * DEG, 10, -5]
+  const h = STEP / 2
+  const actual = step(start, p, h)
+  let reference = start
+  for (let i = 0; i < 16; i++) reference = step(reference, p, h / 16)
+  for (const i of [0, 1]) near(actual[i] / DEG, reference[i] / DEG, 0.001)
+})
+
 test('perno superiore bloccato, pendolo semplice e presa limitata a m₂', () => {
   const sim = experiment(100, 0, { m1: 2, l2: 1.45 })
   const [, b] = sim.initial

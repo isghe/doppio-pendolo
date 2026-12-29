@@ -95,17 +95,26 @@ function viscosity(params) {
   return { fixedPivot, fixedJoint, k1, k2 }
 }
 
-function subdivisions({ m1, m2, l1, l2 }, { fixedPivot, k1, k2 }, h, grip) {
+function subdivisions(state, { m1, m2, l1, l2 }, { fixedPivot, k1, k2 }, h, grip) {
   if (!k1 && !k2) return 1
-  // La traccia di M⁻¹D nelle coordinate dei giunti è massima ad aste
-  // allineate. Limita il modo più rapido anche se un giunto è fermo.
-  const inertia = m1 * l1 ** 2
-  const aligned = inertia + m2 * (l1 + l2) ** 2
-  // Con il perno bloccato resta solo il pendolo semplice di inerzia m₂ L₂².
-  const jointRate = k2 / (m2 * l2 ** 2)
-  const bound = fixedPivot ? jointRate : (k1 + jointRate * aligned) / inertia
+  const i2 = m2 * l2 ** 2
   const drag = grip ? GRIP_DAMPING / Math.min(m1, m2) : 0
-  // RK4 con |h| λ ≤ 1. Il segno di h resta quello del chiamante.
+  // Con il perno bloccato resta solo il pendolo semplice.
+  let bound = k2 / i2
+  if (!fixedPivot) {
+    // La traccia di M⁻¹D è massima ad aste allineate. Se basta un
+    // passo anche in questa posa, non occorre calcolare il coseno.
+    const inertia = m1 * l1 ** 2
+    const aligned = inertia + m2 * (l1 + l2) ** 2
+    const worst = (k1 + k2 * aligned / i2) / inertia
+    if (Math.abs(h) * (worst + drag) <= 1) return 1
+    const i1 = (m1 + m2) * l1 ** 2
+    const coupling = m2 * l1 * l2 * Math.cos(state[0] - state[1])
+    const local = (i2 * k1 + (i1 + i2 + 2 * coupling) * k2) / (i1 * i2 - coupling ** 2)
+    // Il margine empirico sulla traccia iniziale preserva la precisione
+    // nelle partenze veloci senza superare il costo della posa peggiore.
+    bound = Math.min(worst, 2.5 * local)
+  }
   return Math.max(1, Math.ceil(Math.abs(h) * (bound + drag)))
 }
 
@@ -316,7 +325,7 @@ export function integrate(state, params, h = STEP, grip = null, initial = state,
   if (fixedPivot) state = [initial[0], state[1], 0, state[3]]
   const bend = initial[1] - initial[0]
   if (fixedJoint) state = [state[0], state[0] + bend, state[2], state[2]]
-  const count = subdivisions(params, viscous, h, grip)
+  const count = subdivisions(state, params, viscous, h, grip)
   const dt = h / count
   const model = dryModel(params, viscous)
   if (model) {
