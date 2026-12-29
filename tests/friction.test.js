@@ -124,6 +124,19 @@ test('al 99% l’energia non aumenta a ogni sottopasso anche con inerzie estreme
   }
 })
 
+test('al 99% una partenza veloce mantiene lo scarto angolare sotto 0,05° dopo un secondo', () => {
+  const p = experiment(99, 0, { m1: 0.5, m2: 0.5, l1: 1.5, l2: 0.75, g: 1 }).params
+  function afterOneSecond(h) {
+    let state = [1, 0, 5, 0]
+    for (let i = 0; i < 1 / h; i++) state = step(state, p, h)
+    return state
+  }
+  const h = STEP / 2
+  const actual = afterOneSecond(h)
+  const reference = afterOneSecond(h / 16)
+  for (const i of [0, 1]) near(actual[i] / DEG, reference[i] / DEG, 0.05)
+})
+
 test('perno superiore bloccato, pendolo semplice e presa limitata a m₂', () => {
   const sim = experiment(100, 0, { m1: 2, l2: 1.45 })
   const [, b] = sim.initial

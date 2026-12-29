@@ -84,7 +84,7 @@ function viscosity(params) {
   const fixedPivot = pivotLocked(params)
   const fixedJoint = jointLocked(params)
   const p = pivotFriction / 100
-  // Al 100% agisce il vincolo esatto. La scala A vale solo sul giunto mobile.
+  // Al 100% agisce il vincolo esatto. La formula vale solo sul giunto mobile.
   const k1 = fixedPivot ? 0 : 4 * (m1 + m2) * l1 ** 2 * p ** 2 / (1 - p)
   const k2 = fixedJoint ? 0 : 4 * m2 * l2 ** 2 * (jointFriction / 100) ** 2
   return { fixedPivot, fixedJoint, k1, k2 }

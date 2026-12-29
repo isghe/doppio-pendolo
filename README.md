@@ -34,10 +34,6 @@ Se il calcolo di un passo fallisce, compare un avviso e la simulazione si mette 
 
 ## Attrito perni
 
-**Prototipo della scala A.** Il cambiamento riguarda solo l’attrito viscoso del perno superiore. Per provare la nuova regolazione in Preparazione, lascia gli altri tre cursori a zero. Con la posa predefinita prova 25%, 50% e 60%, premendo **Ripristina** prima di ogni avvio. Al 50% il coefficiente viscoso è doppio rispetto alla scala precedente.
-
-Per osservare l’ultimo tratto, parti da **Predefiniti**. Tenendo premuto Maiusc, premi 12 volte la freccia sinistra su θ₁ e 7 volte la freccia destra su θ₂. Con le aste a 0° e 60° confronta 90%, 98%, 99% e 100% dalla stessa posa. Aumentando l’attrito in questo intervallo, la prima asta si muove sempre meno e dissipa meno energia. La massa arancione oscilla più a lungo. Al 99% la prima asta può ancora scendere lentamente, come si vede meglio ripetendo la prova dalla posa predefinita. Al 100% rimane fissa.
-
 Per il **Perno superiore** e la **Cerniera centrale** si regolano separatamente due tipi di attrito.
 
 - **Attrito viscoso** regola una resistenza proporzionale alla velocità di rotazione del giunto.
@@ -54,6 +50,14 @@ I quattro cursori agiscono subito, anche durante il moto. Tempo, posizione, scia
 | Perno superiore | La massa blu rimane ferma e la massa arancione può oscillare attorno a essa. In Live si può afferrare solo la massa arancione. |
 | Cerniera centrale | Le aste ruotano insieme conservando l'angolo tra loro. In Live si può tirare una qualsiasi delle due masse. |
 | Entrambi | Moto, tempo e scie restano fermi. Se la simulazione era attiva, sbloccando un giunto riprende dalla posa raggiunta, con velocità inizialmente nulle. Se era in pausa, resta in pausa. |
+
+### Attrito viscoso del perno superiore
+
+In **Preparazione** premere **Predefiniti** e lasciare gli altri tre cursori a zero. Dalla posa predefinita provare il 25%, il 50% e il 60%, premendo **Ripristina** prima di ogni avvio. Ripetere al 99% per osservare la lenta discesa della prima asta. Al 100% l'asta rimane fissa.
+
+Per osservare la massa arancione, premere **Predefiniti** e tenere premuto Maiusc. Su θ₁ premere 12 volte la freccia sinistra e su θ₂ 7 volte la freccia destra. Dalla stessa posa di 0° e 60° provare il 90%, il 98%, il 99% e il 100%, premendo **Ripristina** tra le prove.
+
+In questo intervallo, aumentando l'attrito, la prima asta si muove sempre meno e il perno dissipa meno energia. La massa arancione oscilla più a lungo. Fra il 99% e il 100% cambia anche il ritmo delle oscillazioni. Con il passare del tempo, al 99% la seconda asta attraversa la verticale sempre più in anticipo rispetto alla prova al 100%.
 
 ### Attrito secco
 
