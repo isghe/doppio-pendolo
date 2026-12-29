@@ -376,33 +376,34 @@ for (const engine of [chromium, firefox]) {
       assert.equal(await page.textContent('#angle2'), '1°')
     }
 
-    test('il perno si blocca solo all’ultimo scatto, in moto e in pausa', async t => {
+    async function checkLastStep(t, key) {
       const page = await openPage(t)
       await page.click('#compare')
-      await setSlider(page, 'pivotFriction', 98)
+      const lock = '#' + key + '-lock'
+      await setSlider(page, key + 'Friction', 98)
       await page.click('#play')
       await waitForMotion(page)
-      const slider = page.locator('#pivotFriction')
+      const slider = page.locator('#' + key + 'Friction')
       for (const running of [true, false]) {
         if (!running) await page.click('#play')
         const time = await page.textContent('#time')
         await slider.press('ArrowRight')
         assert.equal(await slider.inputValue(), '99')
-        assert.ok(await page.isHidden('#pivot-lock'))
+        assert.ok(await page.isHidden(lock))
         await slider.press('ArrowRight')
-        assert.ok(await page.isVisible('#pivot-lock'))
+        assert.ok(await page.isVisible(lock))
         const angle = await page.textContent('#angle1')
         if (running) await waitForMotion(page)
-        assert.equal(await page.textContent('#angle1'), angle)
+        if (key === 'pivot') assert.equal(await page.textContent('#angle1'), angle)
         await slider.press('ArrowLeft')
-        assert.ok(await page.isHidden('#pivot-lock'))
+        assert.ok(await page.isHidden(lock))
         await slider.press('ArrowRight')
-        await setSlider(page, 'pivotDryFriction', 100)
+        await setSlider(page, key + 'DryFriction', 100)
         await slider.press('ArrowLeft')
         assert.equal(await slider.inputValue(), '99')
-        assert.ok(await page.isVisible('#pivot-lock'))
-        await setSlider(page, 'pivotDryFriction', 0)
-        assert.ok(await page.isHidden('#pivot-lock'))
+        assert.ok(await page.isVisible(lock))
+        await setSlider(page, key + 'DryFriction', 0)
+        assert.ok(await page.isHidden(lock))
         assert.equal(await page.textContent('#status'), running ? 'In moto' : 'In pausa')
         if (!running) assert.equal(await page.textContent('#time'), time)
         await slider.press('ArrowLeft')
@@ -410,7 +411,10 @@ for (const engine of [chromium, firefox]) {
       await page.click('#reset')
       assert.equal(await page.textContent('#angle1'), '120°')
       assert.equal(await slider.inputValue(), '98')
-    })
+    }
+
+    test('il perno si blocca solo all’ultimo scatto, in moto e in pausa', t => checkLastStep(t, 'pivot'))
+    test('la cerniera si blocca solo all’ultimo scatto, in moto e in pausa', t => checkLastStep(t, 'joint'))
 
     test('due cursori per perno, blocchi indipendenti e ritorno da Live', async t => {
       const page = await openPage(t, 320)

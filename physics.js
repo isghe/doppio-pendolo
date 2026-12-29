@@ -79,24 +79,31 @@ function loads(state, params, grip) {
   return { f, q, c, r, mass }
 }
 
+function viscousCoefficient(inertia, percent, locked) {
+  // Al 100% agisce il vincolo esatto. La formula vale solo sul giunto mobile.
+  if (locked) return 0
+  const p = percent / 100
+  return 4 * inertia * p ** 2 / (1 - p)
+}
+
 function viscosity(params) {
   const { m1, m2, l1, l2, pivotFriction = 0, jointFriction = 0 } = params
   const fixedPivot = pivotLocked(params)
   const fixedJoint = jointLocked(params)
-  const p = pivotFriction / 100
-  // Al 100% agisce il vincolo esatto. La formula vale solo sul giunto mobile.
-  const k1 = fixedPivot ? 0 : 4 * (m1 + m2) * l1 ** 2 * p ** 2 / (1 - p)
-  const k2 = fixedJoint ? 0 : 4 * m2 * l2 ** 2 * (jointFriction / 100) ** 2
+  const k1 = viscousCoefficient((m1 + m2) * l1 ** 2, pivotFriction, fixedPivot)
+  const k2 = viscousCoefficient(m2 * l2 ** 2, jointFriction, fixedJoint)
   return { fixedPivot, fixedJoint, k1, k2 }
 }
 
-function subdivisions({ m1, m2, l1, l2 }, { k1, k2 }, h, grip) {
+function subdivisions({ m1, m2, l1, l2 }, { fixedPivot, k1, k2 }, h, grip) {
   if (!k1 && !k2) return 1
   // La traccia di M⁻¹D nelle coordinate dei giunti è massima ad aste
   // allineate. Limita il modo più rapido anche se un giunto è fermo.
   const inertia = m1 * l1 ** 2
   const aligned = inertia + m2 * (l1 + l2) ** 2
-  const bound = (k1 + k2 * aligned / (m2 * l2 ** 2)) / inertia
+  // Con il perno bloccato resta solo il pendolo semplice di inerzia m₂ L₂².
+  const jointRate = k2 / (m2 * l2 ** 2)
+  const bound = fixedPivot ? jointRate : (k1 + jointRate * aligned) / inertia
   const drag = grip ? GRIP_DAMPING / Math.min(m1, m2) : 0
   // RK4 con |h| λ ≤ 1. Il segno di h resta quello del chiamante.
   return Math.max(1, Math.ceil(Math.abs(h) * (bound + drag)))
