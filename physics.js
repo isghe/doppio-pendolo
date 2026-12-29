@@ -145,6 +145,7 @@ function rate(state, params, grip, { fixedPivot, fixedJoint, k1, k2 }) {
 
 const TORQUE_EPS = 1e-12 // N·m
 const DYNAMIC_RATIO = 0.8
+const MIN_DRY_FORCE = 9 // N, riferimento minimo anche con gravità debole
 
 function dryLimit(moment, percent, locked) {
   if (locked) return Infinity
@@ -158,8 +159,8 @@ function dryModel(params, { fixedPivot, fixedJoint, k1, k2 }) {
   const i1 = (m1 + m2) * l1 ** 2
   const i2 = m2 * l2 ** 2
   const limits = [
-    dryLimit(g * ((m1 + m2) * l1 + m2 * l2), pivotDryFriction, fixedPivot),
-    dryLimit(g * m2 * l2, jointDryFriction, fixedJoint)
+    dryLimit(Math.max(g * ((m1 + m2) * l1 + m2 * l2), MIN_DRY_FORCE * (l1 + l2)), pivotDryFriction, fixedPivot),
+    dryLimit(Math.max(g * m2 * l2, MIN_DRY_FORCE * l2), jointDryFriction, fixedJoint)
   ]
   return { params, limits, i1, i2, k1, k2 }
 }

@@ -505,9 +505,10 @@ test('un errore su B lascia A e B allo stesso passo, incluse aderenze e scie', (
 })
 
 test('in Live la cerniera aderisce dopo il rilascio di M2 in rotazione', () => {
-  // Al 61% S vale circa il 9,54% del momento di riferimento.
+  // Con g = 1 il riferimento è 9 N per il braccio. Al 37% la soglia
+  // della cerniera è circa 0,196 N per il braccio e M2 scorre al rilascio.
   for (const hz of [30, 60, 120]) for (const [l1, l2, angle] of [[0.75, 1.5, 90], [1.5, 0.75, 65]]) {
-    const sim = experiment(0, 99, { m1: 0.5, m2: 2, l1, l2, g: 1, pivotDryFriction: 61, jointDryFriction: 61 })
+    const sim = experiment(0, 99, { m1: 0.5, m2: 2, l1, l2, g: 1, pivotDryFriction: 37, jointDryFriction: 37 })
     sim.setLive(true)
     const r = l1 + l2
     sim.grab(1, { x: 0, y: r })
@@ -659,7 +660,64 @@ test('Live conserva la presa sotto soglia e distingue 0,40 N da 0,60 N', () => {
   }
 })
 
-test('quiete o lento scorrimento e ripartenza in Live agli estremi dei parametri', () => {
+test('a gravità debole il riferimento minimo vale anche al 50% e dipende dal braccio', () => {
+  const p = { ...DEFAULTS, l1: 0.75, l2: 1.5, g: 1.62 }
+  for (const pivot of [true, false]) {
+    const params = { ...p, pivotDryFriction: pivot ? 50 : 100, jointDryFriction: pivot ? 100 : 50 }
+    const arm = pivot ? p.l1 + p.l2 : p.l2
+    const gravity = p.g * (pivot ? 2 * p.l1 + p.l2 : p.l2)
+    const threshold = Math.asin(0.05 * 9 * arm / gravity)
+    for (const b of [threshold, threshold + 1e-6]) {
+      const held = adhesion([pivot ? b : 0, b, 0, 0], params)[pivot ? 0 : 1] !== null
+      assert.equal(held, b === threshold)
+    }
+  }
+})
+
+function livePull(pivot, mass, g, percent) {
+  const sim = experiment(0, 0, { m1: mass, m2: mass, g,
+    pivotDryFriction: pivot ? percent : 100, jointDryFriction: pivot ? 100 : percent })
+  sim.setLive(true)
+  sim.grab(1, { x: 1, y: 2 })
+  return sim
+}
+
+test('in Live al 99% la mano non stacca il giunto con gravità debole o masse leggere', () => {
+  for (const [mass, g] of [[1, 1.62], [0.5, 9.81]]) for (const pivot of [true, false]) {
+    const sim = livePull(pivot, mass, g, 99)
+    sim.advance(1)
+    assert.ok(sim.atRest && sim.grip && !sim.locked)
+    assert.deepEqual(sim.current[0], [0, 0, 0, 0])
+    sim.setFriction(pivot ? 'pivotDryFriction' : 'jointDryFriction', 98)
+    sim.advance(STEP)
+    assert.ok(sim.current[0][3] > 0)
+  }
+})
+
+test('in Live dal 98% al 99% il giunto in moto si ferma anche se la mano continua a tirare', () => {
+  for (const [mass, g] of [[1, 1.62], [0.5, 9.81]]) for (const pivot of [true, false]) {
+    const sim = livePull(pivot, mass, g, 98)
+    sim.advance(2 * STEP)
+    const [, b, , speed] = sim.current[0]
+    assert.ok(speed > 0)
+    sim.setFriction(pivot ? 'pivotDryFriction' : 'jointDryFriction', 99)
+    assert.equal(sim.current[0][3], speed)
+    // Anche se la gravità aiuta la mano, la decelerazione è almeno
+    // (D − G − 60 N × braccio) / I. Le due aste da 1 m sono allineate.
+    const arm = pivot ? 2 : 1
+    const inertia = mass * (pivot ? 5 : 1)
+    const gravity = mass * g * (pivot ? 3 : 1)
+    const braking = (0.8 * 9.801 * 9 - 60) * arm - gravity
+    sim.advance(speed * inertia / braking + STEP)
+    assert.ok(sim.atRest && sim.grip && !sim.locked)
+    const stopped = sim.current[0]
+    assert.ok(stopped[1] > b)
+    sim.advance(1)
+    assert.deepEqual(sim.current[0], stopped)
+  }
+})
+
+test('quiete o lento scorrimento e tenuta in Live agli estremi dei parametri', () => {
   for (const m1 of [0.5, 2]) for (const m2 of [0.5, 2]) {
     for (const l1 of [0.75, 1.5]) for (const l2 of [0.75, 1.5]) {
       for (const g of [1, 12]) {
@@ -672,23 +730,21 @@ test('quiete o lento scorrimento e ripartenza in Live agli estremi dei parametri
           assert.ok(e <= prev + 1e-10)
           prev = e
         }
-        // Con gravità debole può aderire il solo perno, mentre la
-        // cerniera continua a scorrere verso l'equilibrio dinamico.
-        const short = l1 === 0.75 && l2 === 0.75
-        if (g === 1 && !(short && m1 > m2)) {
-          assert.ok(!sim.atRest)
+        // A g = 1, S₂ = 0,45 L₂ basta per la posa iniziale di −10°.
+        // I casi in cui anche il perno tiene restano fermi fin dall'inizio.
+        const torque = (m1 + m2) * l1 * Math.sin(START[0]) + m2 * l2 * Math.sin(START[1])
+        if (g === 1 && Math.abs(torque) > 0.45 * (l1 + l2)) {
+          assert.deepEqual(sim.stickAngles[0], [null, null])
           const [, , u, v] = sim.current[0]
-          const held = short && m1 === m2
-          assert.equal(sim.stickAngles[0][0] !== null, held)
-          assert.equal(sim.stickAngles[0][1], null)
-          assert.ok(held ? u === 0 : u < 0 && u > -0.002)
-          assert.ok(v > 0 && v < 0.001)
+          assert.ok(u < 0 && u > -0.005)
+          assert.ok(v > 0 && v < 0.002)
           sim.advance(1)
           const [, , nextU, nextV] = sim.current[0]
-          assert.ok(held ? nextU === 0 : u < nextU && nextU < 0)
+          assert.ok(u < nextU && nextU < 0)
           assert.ok(v - u > nextV - nextU && nextV - nextU > 0)
         } else {
           assert.ok(sim.atRest)
+          if (g === 1) assert.deepEqual(sim.current[0], [...START, 0, 0])
         }
         sim.setLive(true)
         sim.setFriction('jointFriction', 99)
@@ -697,17 +753,9 @@ test('quiete o lento scorrimento e ripartenza in Live agli estremi dei parametri
         sim.setFriction('jointDryFriction', 99)
         sim.grab(1, { x: 1, y: l1 + l2 })
         sim.advance(0.1)
-        // Aste verticali, trazione orizzontale di 60 N su M2.
-        const s1 = 9.801 * g * ((m1 + m2) * l1 + m2 * l2)
-        const s2 = 9.801 * g * m2 * l2
-        const holds = s1 >= 60 * (l1 + l2) && s2 >= 60 * l2
-        assert.equal(sim.atRest, holds)
-        if (holds) assert.deepEqual(sim.current[0], [0, 0, 0, 0])
-        else {
-          assert.ok(sim.current[0][1] > 0)
-          if (g === 1) assert.ok(sim.current[0][0] > 0)
-          else assert.equal(sim.current[0][0], 0)
-        }
+        // Su entrambi i giunti la soglia è almeno 9,801 × 9 N per il braccio.
+        assert.ok(sim.atRest && sim.grip)
+        assert.deepEqual(sim.current[0], [0, 0, 0, 0])
       }
     }
   }

@@ -67,9 +67,9 @@ Con i parametri predefiniti, dopo 10 s la differenza fra gli angoli è circa 43�
 
 ### Attrito secco
 
-Con l'attrito secco un giunto può fermarsi anche con l'asta inclinata. La gravità, il movimento dell'altra asta o la presa in Live possono farlo ripartire. La soglia cresce sempre più rapidamente verso il 100%. Con un solo giunto mobile, dal **92%** l'attrito secco basta a tenerlo fermo in qualsiasi posa sotto la sola azione della gravità. Se il giunto è già in moto, può ancora scorrere prima di fermarsi. Solo il **100%** lo blocca all'istante.
+Con l'attrito secco un giunto può fermarsi anche con l'asta inclinata. La gravità, il movimento dell'altra asta o la presa in Live possono farlo ripartire. La soglia cresce sempre più rapidamente verso il 100%. Con un solo giunto mobile, il **92%** è sufficiente a tenerlo fermo in qualsiasi posa sotto la sola azione della gravità. Con gravità debole o masse leggere può bastare una percentuale inferiore. Se il giunto è già in moto, può ancora scorrere prima di fermarsi. Solo il **100%** lo blocca all'istante.
 
-In Live la presa è limitata a 60 N. Con i parametri predefiniti, dalla verticale inferiore, tirando la massa arancione si possono esercitare al massimo 120 N·m sul perno e 60 N·m sulla cerniera. Al 99% le rispettive soglie sono circa 288 e 96 N·m. Se entrambi aderiscono, tirare più lontano non basta. Ridurre l'attrito secco per far ripartire il pendolo.
+In Live la presa è limitata a 60 N. Con un giunto bloccato e l'altro al **99%**, la mano non riesce a staccare il giunto fermo, anche con gravità debole o masse leggere. Se lo si sta già trascinando quando si passa al 99%, il giunto frena fino a fermarsi anche continuando a tirare. Con entrambi i giunti al 99% e le aste ferme, per ripartire occorre ridurre l'attrito secco. Con gravità debole la differenza fra 98% e 99% può quindi essere molto visibile.
 
 Quando tutti i giunti mobili aderiscono, compare **In quiete**. Il tempo e il campionamento delle scie continuano e in Live si può ancora tirare. In Confronta le regolazioni sono comuni, ma ciascun pendolo può fermarsi in una posa diversa. La quiete viene indicata quando entrambi sono fermi.
 
@@ -108,15 +108,20 @@ k₂ = 4 m₂ L₂² p₂² / (1 − p₂)
 
 Ogni coefficiente cresce senza limite quando il rispettivo cursore si avvicina al 100%. Al 100% si applica direttamente il vincolo. Al primo giunto conta la velocità rispetto al supporto, al secondo la velocità relativa tra le aste. Durante il moto libero con il solo attrito viscoso si ha `dE/dt = −k₁ u² − k₂ (v − u)²`. Se le aste ruotano insieme, la cerniera centrale non dissipa energia.
 
-Con l'attrito secco attivo, la taratura usa come riferimento i massimi momenti gravitazionali rispetto ai due perni. Con `M = m₁ + m₂` e `s₁`, `s₂` pari alle percentuali di attrito secco divise per 100, le coppie statiche massime `S` e i moduli delle coppie dinamiche `D` in N·m sono
+Per l'attrito secco, il momento di riferimento `R` di ciascun giunto è il maggiore fra il massimo momento della gravità e quello di una forza di 9 N applicata al braccio massimo. Con `M = m₁ + m₂` e `s₁`, `s₂` pari alle percentuali di attrito secco divise per 100, i riferimenti, le coppie statiche massime `S` e i moduli delle coppie dinamiche `D` in N·m sono
 
 ```text
-S₁ = 0,10 s₁² / (1 − s₁) · g (M L₁ + m₂ L₂)
-S₂ = 0,10 s₂² / (1 − s₂) · g m₂ L₂
+R₁ = max(g (M L₁ + m₂ L₂), 9 N · (L₁ + L₂))
+R₂ = max(g m₂ L₂, 9 N · L₂)
+Sᵢ = 0,10 sᵢ² / (1 − sᵢ) · Rᵢ
 Dᵢ = 0,80 Sᵢ
 ```
 
 Queste formule valgono per i giunti mobili. Il fattore `0,10 s² / (1 − s)` vale 0,05 al 50%, 0,81 al 90% e 9,801 al 99%. Raggiunge 1 a circa il 91,61% e cresce senza limite. Al 100% si applica direttamente il vincolo.
+
+Il minimo di 9 N permette di frenare anche quando la gravità aiuta la presa. Al 99% la coppia dinamica vale `7,8408 R`. Sottraendo il massimo momento della gravità resta almeno `6,8408 R`, cioè almeno 61,56 N per il braccio massimo, più dei 60 N della presa sullo stesso braccio. Con l'altro giunto bloccato questo garantisce l'arresto.
+
+Il riferimento vale anche in Preparazione e in Confronta. Quando interviene il minimo, cambiando la gravità possono variare sia il percorso di frenata sia l’angolo di tenuta da fermo. Per esempio, con masse da 1 kg, aste da 1 m e perno bloccato, al 50% la cerniera tiene fino a circa 16,1° dalla verticale inferiore con gravità di 1,62 m/s², contro 2,866° a 9,81 m/s².
 
 Le velocità dei giunti sono `w₁ = u` e `w₂ = v − u`. In scorrimento si aggiunge la coppia `−Dᵢ sign(wᵢ)`. A velocità nulla si risolve il sistema nelle coordinate `a` e `b − a`, imponendo accelerazione relativa nulla ai giunti in aderenza. La posizione si mantiene finché il modulo della reazione richiesta è minore o uguale a `Sᵢ`. Le due reazioni si calcolano insieme, includendo la presa in Live. Nella [prova della soglia di distacco](#attrito-secco) `S₂ = 0,4905 N·m`. Con le aste verticali, tirando orizzontalmente la seconda massa, uno spostamento del bersaglio di 2 mm produce 0,40 N e la cerniera tiene. A 3 mm la forza raggiunge 0,60 N e la cerniera cede.
 
